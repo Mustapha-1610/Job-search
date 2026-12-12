@@ -335,6 +335,8 @@ export interface SourceInfo {
   applyMode: ApplyMode
   enabled: boolean
   credit: string
+  /** How this source did in the last search, when it took part. */
+  last?: { state: string; found: number; message: string }
 }
 
 export type PlatformVerdict = 'search_and_apply' | 'search_only' | 'manual_only' | 'not_supported'

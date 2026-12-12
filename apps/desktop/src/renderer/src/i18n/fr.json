@@ -298,7 +298,9 @@
       "remote_feed": "Sites de télétravail",
       "ats": "Sites carrières d'entreprises",
       "user": "Ajoutées par vous"
-    }
+    },
+    "report": "Signaler un problème avec {{name}}",
+    "lastFailed": "La dernière recherche a échoué : {{message}}"
   },
   "platform": {
     "verdict": {
@@ -507,5 +509,28 @@
     "privacyNoTracking": "Pas de compte, pas de statistiques, pas de suivi.",
     "crashReports": "Conserver les rapports de plantage",
     "crashReportsHint": "Si l'application plante, un rapport est enregistré dans le dossier de données pour que vous puissiez le joindre à un signalement. Rien n'est envoyé. Prend effet après un redémarrage."
+  },
+  "tour": {
+    "progress": "{{n}} sur {{total}}",
+    "skip": "Passer",
+    "back": "Retour",
+    "next": "Suivant",
+    "start": "Remplir mon profil",
+    "profile": {
+      "title": "Commencez par votre profil",
+      "body": "Ajoutez vos coordonnées, les pays où vous pouvez travailler et vos CV. Les CV LaTeX gardent leur mise en page. Créez ensuite une cible par type de poste et associez-la à un CV."
+    },
+    "search": {
+      "title": "Cherchez dans 10 pays maximum",
+      "body": "Choisissez cibles, pays et filtres. L'application interroge des sources publiques gratuites et des sites carrières d'entreprises. Aucun compte ni clé."
+    },
+    "results": {
+      "title": "Lisez les notes",
+      "body": "Votre modèle note chaque offre de A à E et explique pourquoi. Le badge indique si l'application peut postuler pour vous (Auto), remplir le formulaire que vous envoyez (Assistée) ou préparer un dossier à copier-coller (Manuelle)."
+    },
+    "apply": {
+      "title": "Rien n'est envoyé sans vous",
+      "body": "Quand vous cliquez sur Postuler, l'application adapte votre CV et rédige la lettre, puis vérifie qu'aucun fait n'est inventé. Avec la relecture activée, vous validez chaque candidature avant l'envoi."
+    }
   }
 }

@@ -20,6 +20,7 @@ import { ResultsPage, SavedPage } from './features/ResultsPage'
 import { SearchPage } from './features/SearchPage'
 import { SettingsPage, ModelSettings, useSaveSettings } from './features/SettingsPage'
 import { SourcesPage } from './features/SourcesPage'
+import { Tour } from './features/Tour'
 import i18n from './i18n'
 
 const NAV: { page: Page; icon: ReactNode }[] = [
@@ -150,6 +151,7 @@ export function App(): React.JSX.Element {
 
   return (
     <div className="flex h-full flex-col bg-slate-100 dark:bg-slate-950">
+      {!onboarding && settings.data && !settings.data.tourDone && <Tour />}
       <div
         className={cn(
           'drag flex h-10 shrink-0 items-center gap-3',

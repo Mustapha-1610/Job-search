@@ -55,7 +55,13 @@ test('first run shows onboarding and connects a model', async () => {
   await expect(page.getByText(/Connected\. Reply in/)).toBeVisible()
   await shot('1-onboarding')
   await page.getByRole('button', { name: 'Continue to profile' }).click()
-  await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible()
+  // The first-run tour opens once; walk through it.
+  const tour = page.getByTestId('tour')
+  await expect(tour).toBeVisible()
+  for (let i = 0; i < 3; i++) await tour.getByRole('button', { name: 'Next' }).click()
+  await tour.getByRole('button', { name: 'Set up my profile' }).click()
+  await expect(tour).toBeHidden()
+  await expect(page.getByRole('heading', { name: 'Profile', exact: true })).toBeVisible()
 })
 
 test('profile, CV import and job target', async () => {

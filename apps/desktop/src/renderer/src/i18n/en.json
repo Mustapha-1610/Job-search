@@ -298,7 +298,9 @@
       "remote_feed": "Remote boards",
       "ats": "Company career sites",
       "user": "Added by you"
-    }
+    },
+    "report": "Report a problem with {{name}}",
+    "lastFailed": "Last search failed: {{message}}"
   },
   "platform": {
     "verdict": {
@@ -507,5 +509,28 @@
     "privacyNoTracking": "No account, no analytics, no tracking.",
     "crashReports": "Keep crash reports",
     "crashReportsHint": "If the app crashes, save a report in the data folder so you can attach it when you report a problem. Nothing is sent. Applies after a restart."
+  },
+  "tour": {
+    "progress": "{{n}} of {{total}}",
+    "skip": "Skip",
+    "back": "Back",
+    "next": "Next",
+    "start": "Set up my profile",
+    "profile": {
+      "title": "Start with your profile",
+      "body": "Add your details, where you can work, and your CVs. LaTeX CVs keep their own layout. Then make a job target for each kind of role and link it to a CV."
+    },
+    "search": {
+      "title": "Search up to 10 countries",
+      "body": "Pick targets, countries and filters. The app searches free public job sources and company career sites. No accounts or keys needed."
+    },
+    "results": {
+      "title": "Read the grades",
+      "body": "Your model grades each job from A to E and says why. The badge shows whether the app can apply for you (Auto), fill the form for you to send (Assisted) or prepare a copy-paste pack (Manual)."
+    },
+    "apply": {
+      "title": "Nothing is sent without you",
+      "body": "When you click Apply, the app tailors your CV and writes the letter, then checks for invented facts. With review on, you approve each application before it goes out."
+    }
   }
 }

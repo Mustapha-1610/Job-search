@@ -121,7 +121,7 @@ test.beforeAll(async () => {
     excludeKeywords: [],
     cvId: cv.id
   })
-  await ipc('settings:save', { onboardingDone: true })
+  await ipc('settings:save', { onboardingDone: true, tourDone: true })
   await page.reload()
 })
 

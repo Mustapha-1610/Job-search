@@ -266,10 +266,18 @@ export function createHandlers(ctx: HandlerContext): IpcHandlers {
 
     'sources:list': () => {
       const states = repo.sourceStates()
-      return ctx.connectors().map((c) => ({
-        ...toSourceInfo(c, states.get(c.id)?.enabled !== false),
-        kind: c.id.startsWith('user:') ? ('user' as const) : c.kind
-      }))
+      const stats = repo.lastRunStats() as {
+        sources?: { sourceId: string; state: string; found: number; message: string }[]
+      } | null
+      const last = new Map((stats?.sources ?? []).map((p) => [p.sourceId, p]))
+      return ctx.connectors().map((c) => {
+        const p = last.get(c.id)
+        return {
+          ...toSourceInfo(c, states.get(c.id)?.enabled !== false),
+          kind: c.id.startsWith('user:') ? ('user' as const) : c.kind,
+          ...(p ? { last: { state: p.state, found: p.found, message: p.message } } : {})
+        }
+      })
     },
     'sources:toggle': ({ id, enabled }) => {
       const state = repo.sourceStates().get(id)

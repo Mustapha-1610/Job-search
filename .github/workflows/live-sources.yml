@@ -1,0 +1,34 @@
+name: Live job sources
+
+# Calls the real job sources (no keys) to catch broken connectors and
+# curated company boards that moved. Not required for merging.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1'
+  pull_request:
+    paths:
+      - 'apps/desktop/src/main/connectors/**'
+      - 'apps/desktop/data/companies.json'
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:live
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: live-bad-boards
+          path: apps/desktop/live-bad-boards.json
+          if-no-files-found: ignore

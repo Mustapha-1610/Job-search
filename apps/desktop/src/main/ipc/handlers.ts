@@ -1,14 +1,73 @@
+import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { AppSettings, Cv, CvReview, Profile, SearchFilters } from '@shared/types'
 import type { IpcHandlers } from './router'
 import type { AppDatabase } from '../db/client'
 import { databaseHealth } from '../db/client'
+import type { Repo } from '../db/repo'
+import { PROVIDER_PRESETS } from '../ai/presets'
+import { discoverLocalServers, hardwareHint, listModelsAt, probeModels } from '../ai/discovery'
+import { resolveBaseUrl, type LlmClient } from '../ai/client'
+import { getPreset } from '../ai/presets'
+import { parseCvText, reviewCv, smokeTest } from '../ai/tasks'
+import { importCv } from '../cv/import'
+import { applyLatexEdits, parseLatexCv } from '../cv/latex'
+import { compileLatex } from '../cv/tectonic'
+import { cvToHtml } from '../cv/render'
+import type { SearchService } from '../search/service'
+import type { ApplyService } from '../apply/service'
+import { RANK_PROMPT_VERSION } from '../prompts'
+import { checkPlatform } from '../platform/check'
+import { toSourceInfo } from '../connectors/registry'
+import { applyModeFor, detectAts } from '../connectors/ats'
+import type { SourceConnector } from '../connectors/types'
+import { applyContentEdits } from '../writing/pipeline'
+import { applicationsCsv } from './csv'
 
 export interface HandlerContext {
   appName: string
   appVersion: string
+  dataDir: string
+  toolsDir: string
   db: AppDatabase
+  repo: Repo
+  search: SearchService
+  apply: ApplyService
+  connectors: () => SourceConnector[]
+  llm: () => LlmClient | null
+  secrets: { get(name: string): string | null; set(name: string, value: string | null): void }
+  openFileDialog: () => Promise<{ path: string; buffer: Buffer } | null>
+  saveFileDialog: (defaultName: string) => Promise<string | null>
+  openExternal: (url: string) => void
+  openPath: (path: string) => Promise<void>
+  htmlToPdf: (html: string) => Promise<Buffer>
+  fetchText: (url: string) => Promise<string>
 }
 
 export function createHandlers(ctx: HandlerContext): IpcHandlers {
+  const { repo } = ctx
+  const requireLlm = (): LlmClient => {
+    const llm = ctx.llm()
+    if (!llm) throw new Error('noModel')
+    return llm
+  }
+
+  const createCv = async (label: string, buffer: Buffer, fileName: string): Promise<Cv> => {
+    const imported = await importCv(buffer, fileName)
+    let content = imported.content
+    if (imported.format !== 'latex') {
+      const llm = ctx.llm()
+      if (llm) content = await parseCvText(llm, imported.source).catch(() => imported.content)
+    }
+    return repo.createCv({
+      label: label || fileName,
+      language: 'en',
+      format: imported.format,
+      source: imported.source,
+      content
+    })
+  }
+
   return {
     'app:ping': ({ message }) => ({
       reply: `pong: ${message}`,
@@ -17,8 +76,288 @@ export function createHandlers(ctx: HandlerContext): IpcHandlers {
     'app:info': () => ({
       name: ctx.appName,
       version: ctx.appVersion,
-      platform: process.platform
+      platform: process.platform,
+      dataDir: ctx.dataDir
     }),
-    'db:health': () => databaseHealth(ctx.db)
+    'app:openExternal': (url) => {
+      if (!/^https?:\/\//.test(url)) return false
+      ctx.openExternal(url)
+      return true
+    },
+    'app:openPath': async (path) => {
+      if (!path.startsWith(ctx.dataDir)) return false
+      await ctx.openPath(path)
+      return true
+    },
+    'db:health': () => databaseHealth(ctx.db),
+
+    'settings:get': () => repo.getSettings(),
+    'settings:save': (patch) => {
+      const allowed: (keyof AppSettings)[] = [
+        'uiLanguage',
+        'theme',
+        'reviewBeforeSend',
+        'letterTone',
+        'letterLength',
+        'onboardingDone'
+      ]
+      const clean = Object.fromEntries(
+        Object.entries(patch).filter(([k]) => allowed.includes(k as keyof AppSettings))
+      )
+      return repo.saveSettings(clean as Partial<AppSettings>)
+    },
+    'profile:get': () => repo.getProfile(),
+    'profile:save': (p) => repo.saveProfile({ ...repo.getProfile(), ...(p as Partial<Profile>) }),
+
+    'ai:presets': () =>
+      PROVIDER_PRESETS.map(
+        ({ id, name, kind, defaultBaseUrl, needsKey, suggestedModels, keyUrl }) => ({
+          id,
+          name,
+          kind,
+          defaultBaseUrl,
+          needsKey,
+          suggestedModels,
+          keyUrl
+        })
+      ),
+    'ai:discover': () => discoverLocalServers(),
+    'ai:hardware': () => hardwareHint(),
+    'ai:models': (baseUrl) => listModelsAt(baseUrl),
+    'ai:hasKey': (provider) => !!ctx.secrets.get(`apikey:${provider}`),
+    'ai:saveConfig': ({ ai, apiKey }) => {
+      if (!PROVIDER_PRESETS.some((p) => p.id === ai.provider)) throw new Error('Unknown provider')
+      if (apiKey !== null) ctx.secrets.set(`apikey:${ai.provider}`, apiKey || null)
+      return repo.saveSettings({ ai: ai as AppSettings['ai'] })
+    },
+    'ai:test': async () => {
+      const ai = repo.getSettings().ai
+      if (ai && getPreset(ai.provider).sdk === 'openai-compatible') {
+        // Check the server and the model first, so the error says what to fix.
+        const url = resolveBaseUrl(ai)
+        const models = await probeModels(url)
+        if (models === null)
+          return { ok: false, ms: 0, reply: '', code: 'unreachable', detail: url }
+        const base = (m: string): string => m.replace(/:latest$/, '').toLowerCase()
+        if (models.length > 0 && !models.some((m) => base(m) === base(ai.model))) {
+          return {
+            ok: false,
+            ms: 0,
+            reply: '',
+            code: 'modelMissing',
+            detail: models.slice(0, 12).join(', ')
+          }
+        }
+      }
+      try {
+        return await smokeTest(requireLlm())
+      } catch (err) {
+        return {
+          ok: false,
+          ms: 0,
+          reply: '',
+          error: err instanceof Error ? err.message : String(err)
+        }
+      }
+    },
+
+    'cv:list': () => repo.listCvs(),
+    'cv:importFile': async ({ label }) => {
+      const file = await ctx.openFileDialog()
+      if (!file) return null
+      return createCv(label, file.buffer, file.path)
+    },
+    'cv:importText': ({ label, text }) => {
+      const isLatex = /\\documentclass|\\begin\{document\}/.test(text)
+      return createCv(label, Buffer.from(text, 'utf8'), isLatex ? 'cv.tex' : 'cv.txt')
+    },
+    'cv:update': ({ id, ...patch }) => {
+      const cv = repo.getCv(id)
+      if (!cv) throw new Error('CV not found')
+      const content =
+        patch.source !== undefined && cv.format === 'latex'
+          ? parseLatexCv(patch.source).content
+          : undefined
+      return repo.updateCv(id, { ...patch, ...(content ? { content } : {}) })
+    },
+    'cv:delete': (id) => ({ blockedBy: repo.deleteCv(id) }),
+    'cv:review': async (id) => {
+      const cv = repo.getCv(id)
+      if (!cv) throw new Error('CV not found')
+      const review = await reviewCv(
+        requireLlm(),
+        cv.content,
+        repo.getSettings().uiLanguage,
+        repo
+          .listTargets()
+          .filter((t) => t.cvId === id)
+          .map((t) => t.label)
+      )
+      repo.updateCv(id, { review })
+      return review
+    },
+    'cv:applyFix': ({ cvId, target, text }) => {
+      const cv = repo.getCv(cvId)
+      if (!cv) throw new Error('CV not found')
+      const edits = [{ op: 'rewrite' as const, id: target, text }]
+      const review: CvReview | null = cv.review
+        ? { ...cv.review, items: cv.review.items.filter((i) => i.target !== target) }
+        : null
+      if (cv.format === 'latex') {
+        const source = applyLatexEdits(cv.source, edits)
+        return repo.updateCv(cvId, { source, content: parseLatexCv(source).content, review })
+      }
+      return repo.updateCv(cvId, { content: applyContentEdits(cv.content, edits), review })
+    },
+    'cv:dismissFix': ({ cvId, itemId }) => {
+      const cv = repo.getCv(cvId)
+      if (!cv?.review) throw new Error('CV not found')
+      return repo.updateCv(cvId, {
+        review: { ...cv.review, items: cv.review.items.filter((i) => i.id !== itemId) }
+      })
+    },
+    'cv:preview': async (id) => {
+      const cv = repo.getCv(id)
+      if (!cv) throw new Error('CV not found')
+      const dir = join(ctx.dataDir, 'cv-previews', String(id))
+      if (cv.format === 'latex') {
+        try {
+          const out = await compileLatex(ctx.toolsDir, dir, 'cv', cv.source)
+          return { path: out.pdfPath, engine: 'latex' as const }
+        } catch (err) {
+          const path = join(ctx.dataDir, 'cv-previews', `cv-${id}.pdf`)
+          writeFileSync(path, await ctx.htmlToPdf(cvToHtml(cv.content)))
+          return {
+            path,
+            engine: 'html' as const,
+            error: err instanceof Error ? err.message : String(err)
+          }
+        }
+      }
+      const path = join(ctx.dataDir, 'cv-previews', `cv-${id}.pdf`)
+      writeFileSync(path, await ctx.htmlToPdf(cvToHtml(cv.content)))
+      return { path, engine: 'html' as const }
+    },
+
+    'targets:list': () => repo.listTargets(),
+    'targets:save': (t) => repo.saveTarget(t),
+    'targets:delete': (id) => {
+      repo.deleteTarget(id)
+      return true
+    },
+
+    'sources:list': () => {
+      const states = repo.sourceStates()
+      return ctx.connectors().map((c) => ({
+        ...toSourceInfo(c, states.get(c.id)?.enabled !== false),
+        kind: c.id.startsWith('user:') ? ('user' as const) : c.kind
+      }))
+    },
+    'sources:toggle': ({ id, enabled }) => {
+      const state = repo.sourceStates().get(id)
+      repo.setSource(id, enabled, state?.config, state?.addedByUser ?? false)
+      return true
+    },
+    'sources:remove': (id) => {
+      repo.removeSource(id)
+      return true
+    },
+    'platform:check': (url) => checkPlatform(url, ctx.fetchText),
+    'platform:add': (raw) => {
+      const r = raw as {
+        canAdd?: boolean
+        url?: string
+        name?: string
+        reasonKey?: string
+        detail?: string
+      }
+      if (!r.canAdd || !r.url) return false
+      if (
+        r.reasonKey === 'platform.reason.embeddedAts' ||
+        r.reasonKey?.startsWith('platform.reason.ats')
+      ) {
+        const [ats, slug] =
+          r.reasonKey === 'platform.reason.embeddedAts'
+            ? r.detail!.split(':')
+            : [r.detail!, r.name!]
+        repo.setSource(
+          `learned:${ats}:${slug}`,
+          true,
+          { company: slug, ats, slug, countries: ['REMOTE'], sectors: [] },
+          true
+        )
+        return true
+      }
+      const kind = r.reasonKey === 'platform.reason.rss' ? 'rss' : 'jsonld'
+      const url = kind === 'rss' ? r.detail! : r.url
+      repo.setSource(
+        `user:${new URL(r.url).hostname}`,
+        true,
+        { kind, url, name: r.name ?? new URL(r.url).hostname },
+        true
+      )
+      return true
+    },
+
+    'search:start': (filters) => ({ runId: ctx.search.start(filters as SearchFilters) }),
+    'search:status': () => ctx.search.getStatus(),
+    'search:cancel': () => {
+      ctx.search.cancel()
+      return true
+    },
+    'search:pauseRanking': (paused) => {
+      ctx.search.setRankingPaused(paused)
+      return true
+    },
+    'search:results': (runId) => {
+      const id = runId ?? ctx.search.getStatus().runId ?? repo.lastRunId()
+      return { runId: id, jobs: id ? repo.resultsForRun(id, RANK_PROMPT_VERSION) : [] }
+    },
+    'search:lastFilters': () => repo.lastRunFilters() as SearchFilters | null,
+
+    'jobs:save': ({ jobId, saved }) => {
+      repo.setSaved(jobId, saved)
+      return true
+    },
+    'jobs:saved': () => repo.savedJobs(RANK_PROMPT_VERSION),
+    'jobs:addByUrl': ({ url, title, company, description }) => {
+      // A pasted link to a known company ATS (Greenhouse, Lever...) can be filled for the user.
+      const atsType = detectAts(url)
+      const applyMode = applyModeFor(atsType)
+      const id = repo.addManualJob({ url, title, company, description, atsType, applyMode })
+      return { jobId: id, manualOnly: applyMode === 'manual' }
+    },
+
+    'apply:start': ({ jobIds, allowDuplicate }) => ctx.apply.start(jobIds, allowDuplicate),
+    'apply:list': () => repo.listApplications(),
+    'apply:get': (id) => repo.listApplications().find((a) => a.id === id) ?? null,
+    'apply:saveEdits': ({ id, ...patch }) => ctx.apply.saveEdits(id, patch),
+    'apply:approve': (id) => {
+      ctx.apply.approve(id)
+      return true
+    },
+    'apply:skip': (id) => {
+      ctx.apply.skip(id)
+      return true
+    },
+    'apply:regenerate': (id) => {
+      ctx.apply.regenerate(id)
+      return true
+    },
+    'apply:markDone': (id) => ctx.apply.markDone(id),
+    'apply:setStatus': ({ id, status, notes }) =>
+      repo.updateApplication(id, {
+        status,
+        ...(notes !== undefined ? { notes } : {}),
+        ...(status === 'submitted' || status === 'manual_done'
+          ? { submittedAt: new Date().toISOString() }
+          : {})
+      }),
+    'apply:exportCsv': async () => {
+      const path = await ctx.saveFileDialog('applications.csv')
+      if (!path) return null
+      writeFileSync(path, applicationsCsv(repo.listApplications()))
+      return path
+    }
   }
 }

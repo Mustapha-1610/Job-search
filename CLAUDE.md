@@ -434,6 +434,23 @@ tracking, email follow-ups, optional separate writing model.
   adding native modules, or document the rebuild.
 - Electron is pinned to an exact version (electron-builder needs it).
 
+## Implementation notes (v0.2)
+- Apply automation uses an Electron `BrowserWindow` (session `persist:apply`)
+  with an injected form-fill script and CDP file upload, not a separate
+  Playwright Chromium. Playwright is used for E2E tests only.
+- Work rights add `remote_or_internship` (the default for unlisted countries).
+- Curated company boards live in `apps/desktop/data/companies.json`; slugs are
+  checked by the live-sources CI job and pruned when they 404.
+- Tectonic is downloaded from GitHub releases on first compile into
+  `<userData>/tools`; if LaTeX fails, CV and letter PDFs fall back to an HTML
+  template printed by Chromium and the "pdf" check is marked failed.
+- Test env vars: `JF_USER_DATA` (profile folder), `JF_DB_PATH`,
+  `JF_DISABLE_LATEX=1`, `JF_SCREENSHOTS=<dir>` (E2E screenshots). The E2E suite
+  runs the whole apply pipeline against a fake OpenAI-compatible server
+  (`tests/e2e/fake-llm.ts`).
+- UI strings: `src/renderer/src/i18n/{en,fr}.json`; ESLint
+  `i18next/no-literal-string` fails on JSX text.
+
 ---
 
 ## 7. Writing engine: CV review, tailoring, cover letters, humanizer

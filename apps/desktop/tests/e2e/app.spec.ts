@@ -1,21 +1,136 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { _electron as electron, expect, test } from '@playwright/test'
+import {
+  _electron as electron,
+  expect,
+  test,
+  type ElectronApplication,
+  type Page
+} from '@playwright/test'
+import type { RendererApi } from '../../src/shared/ipc'
+import { startFakeLlm } from './fake-llm'
 
-test('app launches, talks to the main process and opens the database', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'jf-e2e-'))
-  const app = await electron.launch({
+let app: ElectronApplication
+let page: Page
+let dir: string
+let llm: Awaited<ReturnType<typeof startFakeLlm>>
+
+test.describe.configure({ mode: 'serial' })
+
+/** Set JF_SCREENSHOTS=<folder> to save screenshots of the main screens. */
+async function shot(name: string): Promise<void> {
+  if (process.env.JF_SCREENSHOTS)
+    await page.screenshot({ path: join(process.env.JF_SCREENSHOTS, `${name}.png`) })
+}
+
+test.beforeAll(async () => {
+  dir = mkdtempSync(join(tmpdir(), 'jf-e2e-'))
+  llm = await startFakeLlm()
+  app = await electron.launch({
     args: [join(__dirname, '../..'), ...(process.platform === 'linux' ? ['--no-sandbox'] : [])],
-    env: { ...process.env, JF_DB_PATH: join(dir, 'test.db') }
+    env: {
+      ...process.env,
+      JF_USER_DATA: dir,
+      JF_DB_PATH: join(dir, 'test.db'),
+      JF_DISABLE_LATEX: '1'
+    }
   })
-  try {
-    const window = await app.firstWindow()
-    await expect(window).toHaveTitle('Job Finder')
-    await expect(window.getByTestId('ping-reply')).toHaveText('pong: hello')
-    await expect(window.getByTestId('db-tables')).toContainText('settings')
-  } finally {
-    await app.close()
-    rmSync(dir, { recursive: true, force: true })
-  }
+  page = await app.firstWindow()
+})
+
+test.afterAll(async () => {
+  await app?.close()
+  llm?.server.close()
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('first run shows onboarding and connects a model', async () => {
+  await expect(page).toHaveTitle('Job Finder')
+  await expect(page.getByRole('heading', { name: 'Welcome to Job Finder' })).toBeVisible()
+  await page.getByLabel('Provider').selectOption('custom')
+  await page.getByLabel('Server address').fill(llm.url)
+  await page.getByLabel('Model', { exact: true }).fill('fake-model')
+  await page.getByRole('button', { name: 'Save and test' }).click()
+  await expect(page.getByText(/Connected\. Reply in/)).toBeVisible()
+  await shot('1-onboarding')
+  await page.getByRole('button', { name: 'Continue to profile' }).click()
+  await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible()
+})
+
+test('profile, CV import and job target', async () => {
+  await page.getByLabel('First name').fill('Alex')
+  await page.getByLabel('Last name').fill('Martin')
+  await page.getByLabel('Email').fill('alex@example.com')
+  await page.getByRole('button', { name: 'Save profile' }).click()
+  await expect(
+    page.getByTestId('page').getByRole('button', { name: 'Saved', exact: true })
+  ).toBeVisible()
+
+  await page.getByRole('tab', { name: 'CVs' }).click()
+  await page.getByLabel('Name', { exact: true }).fill('Support CV')
+  await page.getByRole('button', { name: 'Paste LaTeX' }).click()
+  await page
+    .locator('textarea')
+    .first()
+    .fill(readFileSync(join(__dirname, '../fixtures/cv/support.tex'), 'utf8'))
+  await page.getByRole('button', { name: 'Import', exact: true }).click()
+  await expect(page.getByText('Support CV')).toBeVisible()
+  await expect(page.getByText('LATEX', { exact: true })).toBeVisible()
+  await shot('2-cv')
+
+  await page.getByRole('tab', { name: 'Job targets' }).click()
+  await page.getByRole('button', { name: 'New target' }).first().click()
+  await page.getByLabel('Name', { exact: true }).fill('Customer support')
+  await page.getByLabel('CV').selectOption({ label: 'Support CV' })
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByText('Customer support')).toBeVisible()
+})
+
+test('sources page checks LinkedIn as manual only', async () => {
+  await page.getByTestId('nav-sources').click()
+  await expect(page.getByText('EURES (European Commission)').first()).toBeVisible()
+  await page.getByPlaceholder('https://').fill('https://www.linkedin.com/jobs/')
+  await page.getByRole('button', { name: 'Check' }).click()
+  await expect(page.getByText('Manual only', { exact: true })).toBeVisible()
+  await shot('3-sources')
+})
+
+test('a pasted job goes through the writing pipeline to review', async () => {
+  await page.getByRole('button', { name: 'Add a job' }).click()
+  await page.getByLabel('Job link').fill('https://example.com/jobs/support-engineer')
+  await page.getByLabel('Job title').fill('Support Engineer')
+  await page.getByLabel('Company', { exact: true }).fill('Acme Robotics')
+  await page
+    .getByLabel(/^Job description/)
+    .fill('We need a support engineer who writes clearly and helps customers in English.')
+  await page.getByRole('button', { name: 'Prepare application' }).click()
+  await expect(page.getByRole('heading', { name: 'Support Engineer' })).toBeVisible()
+  await expect(page.getByText('Needs review').first()).toBeVisible({ timeout: 45_000 })
+  await expect(page.locator('textarea').first()).toHaveValue(/Acme Robotics/)
+  await expect(page.getByRole('button', { name: 'Approve' })).toBeVisible()
+  await shot('4-review')
+
+  // A second apply on the same job is blocked.
+  const res = await page.evaluate(async () => {
+    const api = (window as unknown as { api: RendererApi }).api
+    const list = await api.invoke('apply:list')
+    if (!list.ok) return null
+    const again = await api.invoke('apply:start', {
+      jobIds: [list.data[0]!.jobId],
+      allowDuplicate: false
+    })
+    return again.ok ? again.data : null
+  })
+  expect(res?.queued).toHaveLength(0)
+  expect(res?.skipped[0]?.reason).toBe('alreadyApplied')
+})
+
+test('switching to French changes the interface', async () => {
+  await page.getByTestId('nav-settings').click()
+  await page.getByLabel('Language').selectOption('fr')
+  await expect(page.getByTestId('nav-search')).toHaveText('Recherche')
+  await expect(page.getByRole('heading', { name: 'Paramètres' })).toBeVisible()
+  await page.getByTestId('nav-search').click()
+  await shot('5-search-fr')
 })

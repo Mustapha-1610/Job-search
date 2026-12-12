@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- Simplified copy of a Greenhouse hosted application form (field ids and labels as on boards.greenhouse.io). -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Job Application for Support Engineer at Acme Robotics</title>
+  </head>
+  <body>
+    <h1 class="app-title">Support Engineer</h1>
+    <div class="company-name">at Acme Robotics</div>
+    <form id="application_form" action="#" method="post" enctype="multipart/form-data">
+      <div class="field">
+        <label for="first_name">First Name <span class="asterisk">*</span></label>
+        <input type="text" id="first_name" name="job_application[first_name]" required />
+      </div>
+      <div class="field">
+        <label for="last_name">Last Name <span class="asterisk">*</span></label>
+        <input type="text" id="last_name" name="job_application[last_name]" required />
+      </div>
+      <div class="field">
+        <label for="email">Email <span class="asterisk">*</span></label>
+        <input type="text" id="email" name="job_application[email]" required />
+      </div>
+      <div class="field">
+        <label for="phone">Phone</label>
+        <input type="text" id="phone" name="job_application[phone]" />
+      </div>
+      <div class="field">
+        <label for="resume">Resume/CV <span class="asterisk">*</span></label>
+        <input type="file" id="resume" name="job_application[resume]" />
+      </div>
+      <div class="field">
+        <label for="cover_letter_text">Cover Letter</label>
+        <textarea id="cover_letter_text" name="job_application[cover_letter_text]"></textarea>
+      </div>
+      <div class="field">
+        <label for="job_application_answers_attributes_0_text_value">LinkedIn Profile <span class="asterisk">*</span></label>
+        <input type="text" id="job_application_answers_attributes_0_text_value" name="job_application[answers_attributes][0][text_value]" required />
+      </div>
+      <input type="submit" id="submit_app" value="Submit Application" />
+    </form>
+    <script>
+      document.getElementById('application_form').addEventListener('submit', async (e) => {
+        e.preventDefault()
+        const data = {}
+        for (const [k, v] of new FormData(e.target)) if (typeof v === 'string') data[k] = v
+        data.resume = document.getElementById('resume').files[0]?.name ?? ''
+        await fetch('/__submitted', { method: 'POST', body: JSON.stringify(data) })
+        location.href = location.pathname.replace(/\/$/, '') + '/confirmation'
+      })
+    </script>
+  </body>
+</html>

@@ -1,0 +1,117 @@
+\documentclass[11pt, letterpaper]{article}
+\usepackage[ignoreheadfoot, top=0.9 cm, bottom=0.9 cm, left=1.1 cm, right=1.1 cm, footskip=0.4 cm]{geometry}
+\usepackage{titlesec}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage[dvipsnames]{xcolor}
+\definecolor{primaryColor}{RGB}{0, 0, 0}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage[pdftitle={Alex Martin - CV}, pdfauthor={Alex Martin}, colorlinks=true, urlcolor=primaryColor]{hyperref}
+\usepackage{calc}
+\usepackage{bookmark}
+\usepackage{changepage}
+\usepackage{paracol}
+\usepackage{needspace}
+\usepackage{iftex}
+\ifPDFTeX
+    \usepackage[T1]{fontenc}
+    \usepackage[utf8]{inputenc}
+\fi
+\usepackage{charter}
+\raggedright
+\AtBeginEnvironment{adjustwidth}{\partopsep0pt}
+\pagestyle{empty}
+\setcounter{secnumdepth}{0}
+\setlength{\parindent}{0pt}
+\setlength{\columnsep}{0.15cm}
+\pagenumbering{gobble}
+\titleformat{\section}{\needspace{2\baselineskip}\bfseries\large}{}{0pt}{}[\vspace{0.5pt}\titlerule]
+\titlespacing{\section}{-1pt}{0.4 cm}{0.3 cm}
+\renewcommand\labelitemi{$\vcenter{\hbox{\small$\bullet$}}$}
+\newenvironment{highlights}{\begin{itemize}[topsep=0.12 cm, parsep=0.08 cm, partopsep=0pt, itemsep=0.04 cm, leftmargin=0 cm + 10pt]}{\end{itemize}}
+\newenvironment{onecolentry}{\begin{adjustwidth}{0 cm + 0.00001 cm}{0 cm + 0.00001 cm}}{\end{adjustwidth}}
+\newenvironment{twocolentry}[2][]{\onecolentry\def\secondColumn{#2}\setcolumnwidth{\fill, 4.5 cm}\begin{paracol}{2}}{\switchcolumn \raggedleft \secondColumn\end{paracol}\endonecolentry}
+\newenvironment{header}{\setlength{\topsep}{0pt}\par\kern\topsep\centering\linespread{1.5}}{\par\kern\topsep}
+\let\hrefWithoutArrow\href
+\begin{document}
+    \newcommand{\AND}{\unskip\cleaders\copy\ANDbox\hskip\wd\ANDbox\ignorespaces}
+    \newsavebox\ANDbox
+    \sbox\ANDbox{$|$}
+
+    \begin{header}
+        \fontsize{25 pt}{25 pt}\selectfont Alex Martin
+
+        \vspace{5 pt}
+
+        \normalsize
+        \mbox{Lyon, France}%
+        \kern 3.5 pt%
+        \AND%
+        \kern 3.5 pt%
+        \mbox{\hrefWithoutArrow{mailto:alex.martin@example.com}{alex.martin@example.com}}%
+        \kern 3.5 pt%
+        \AND%
+        \kern 3.5 pt%
+        \mbox{+33 600 000 000}%
+    \end{header}
+
+    \section{Education}
+
+        \begin{twocolentry}{
+            Sep 2021 – Jun 2024
+        }
+            \textbf{Bachelor's Degree in Computer Science}\end{twocolentry}
+        \vspace{0.11 cm}
+        \begin{onecolentry}
+            Example University, Lyon, France
+        \end{onecolentry}
+
+    \section{Experience}
+
+        \begin{twocolentry}{
+            Aug 2024 – Mar 2026
+        }
+            \textbf{Software Engineer}, Example Corp, Paris, France (Remote)\end{twocolentry}
+
+        \vspace{0.11 cm}
+        \begin{onecolentry}
+            \textit{Online marketplace for booking local services.}
+            \begin{highlights}
+                \item Cut API response times by 40\% across more than 15 endpoints by optimizing PostgreSQL queries.
+                \item Led a 5-person development team for 4 months as interim tech lead.
+                \item Integrated Stripe payments for subscription and donation flows.
+                \item Built a real-time chat with Supabase subscriptions.
+            \end{highlights}
+        \end{onecolentry}
+
+        \vspace{0.24 cm}
+
+        \begin{twocolentry}{
+            Jun 2023 – May 2024
+        }
+            \textbf{Full-Stack Developer Intern}, Sample Labs, Lyon, France\end{twocolentry}
+
+        \vspace{0.11 cm}
+        \begin{onecolentry}
+            \begin{highlights}
+                \item Built an auction platform with React, Next.js, Node.js and MongoDB.
+                \item Added a Gemini chatbot that answers product questions during live auctions.
+            \end{highlights}
+        \end{onecolentry}
+
+    \section{Skills \& Languages}
+
+        \begin{onecolentry}
+            \textbf{Languages \& Frameworks:} TypeScript, JavaScript, SQL, React, Next.js, Node.js, Nest.js
+        \end{onecolentry}
+        \vspace{0.1 cm}
+        \begin{onecolentry}
+            \textbf{Databases \& Tools:} PostgreSQL, Supabase, MongoDB, Stripe, Docker, Git
+        \end{onecolentry}
+        \vspace{0.1 cm}
+        \begin{onecolentry}
+            \textbf{Spoken Languages:} Arabic (native), English (C1), French (B2)
+        \end{onecolentry}
+
+\end{document}

@@ -3,6 +3,8 @@ rem Updates the code from GitHub and starts Job Finder from source (Windows).
 rem Double-click this file. Needs Git and Node.js 22 installed.
 cd /d "%~dp0"
 echo Updating code...
+rem npm may rewrite package-lock.json on Windows; drop that so the update never conflicts.
+git checkout -- package-lock.json 2>nul
 git pull --ff-only
 if errorlevel 1 echo Could not update. Starting the version you already have.
 echo Installing packages (fast when nothing changed)...

@@ -6,10 +6,14 @@ import { finish, isoDate, matchesQuery, stripHtml, toEmployment } from './util'
  * agency's own site and app; the client id `jobboerse-jobsuche` is the same
  * fixed value for everyone (not a personal key). See docs/sources/ba-jobsuche.md.
  */
-const BA = 'https://rest.arbeitsagentur.de/jobboerse/jobsuche-service/pc/v4/jobs'
+const BA_BASE = 'https://rest.arbeitsagentur.de/jobboerse/jobsuche-service'
+/** The agency moves its search path between versions; try the current ones in order. */
+const BA_PATHS = ['/pc/v4/app/jobs', '/pc/v6/jobs', '/pc/v4/jobs']
+const BA_HEADERS = { 'X-API-Key': 'jobboerse-jobsuche', Accept: 'application/json' }
 
 interface BaJob {
-  refnr: string
+  refnr?: string
+  referenznummer?: string
   titel?: string
   beruf?: string
   arbeitgeber?: string
@@ -45,16 +49,28 @@ export const baJobsuche: SourceConnector = {
       if (days !== null) params.set('veroeffentlichtseit', String(days))
       if (hours.length) params.set('arbeitszeit', hours.join(';'))
       params.set('angebotsart', internshipOnly ? '34' : '1')
-      const res = await ctx.fetchJson<{ stellenangebote?: BaJob[] }>(`${BA}?${params}`, {
-        headers: { 'X-API-Key': 'jobboerse-jobsuche' }
-      })
+      let res: { stellenangebote?: BaJob[] } | null = null
+      let lastError: unknown = null
+      for (const path of BA_PATHS) {
+        try {
+          res = await ctx.fetchJson<{ stellenangebote?: BaJob[] }>(`${BA_BASE}${path}?${params}`, {
+            headers: BA_HEADERS
+          })
+          break
+        } catch (err) {
+          lastError = err
+        }
+      }
+      if (!res) throw lastError
       for (const j of res.stellenangebote ?? []) {
+        const refnr = j.refnr ?? j.referenznummer
+        if (!refnr) continue
         const title = j.titel || j.beruf || ''
         const job = finish(
           {
             sourceId: 'ba',
-            sourceJobId: j.refnr,
-            url: `https://www.arbeitsagentur.de/jobsuche/jobdetail/${encodeURIComponent(j.refnr)}`,
+            sourceJobId: refnr,
+            url: `https://www.arbeitsagentur.de/jobsuche/jobdetail/${encodeURIComponent(refnr)}`,
             applyUrl: j.externeUrl ?? '',
             company: j.arbeitgeber ?? '',
             title,

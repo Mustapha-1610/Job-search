@@ -23,7 +23,7 @@ const query = (countries: string[]): SearchQuery => ({
 
 const ctx = () => createContext(AbortSignal.timeout(240_000), (m) => console.log(m))
 
-describe('live sources', () => {
+describe.skipIf(process.env.JF_RECORD)('live sources', () => {
   for (const country of ['IT', 'FR', 'BE', 'US']) {
     it(`returns jobs for ${country} without keys`, { timeout: 300_000 }, async () => {
       const counts: Record<string, number> = {}

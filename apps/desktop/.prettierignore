@@ -8,3 +8,4 @@ prompts
 test-results
 playwright-report
 live-bad-boards.json
+tests/fixtures/sources

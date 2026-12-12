@@ -1,0 +1,36 @@
+name: Record source fixtures
+
+# Calls every job source once and commits trimmed answers to
+# apps/desktop/tests/fixtures/sources, which the unit tests replay offline.
+# Runs by hand, or when .github/record-fixtures.trigger changes (so it can
+# run from a branch before the workflow exists on main).
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/record-fixtures.trigger
+
+permissions:
+  contents: write
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:live
+        env:
+          JF_RECORD: '1'
+      - name: Commit fixtures
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/desktop/tests/fixtures/sources
+          git diff --cached --quiet || git commit -m "Record source fixtures"
+          git push

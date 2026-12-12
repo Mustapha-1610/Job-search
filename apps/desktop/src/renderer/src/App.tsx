@@ -159,7 +159,7 @@ export function App(): React.JSX.Element {
         data-testid="titlebar"
       >
         <div className={cn('flex items-center gap-2', mac ? 'w-36' : 'w-52')}>
-          <div className="grid size-5 place-items-center rounded-md bg-accent-600 text-white">
+          <div className="grid size-5 place-items-center rounded-md bg-accent-600 text-accent-fg">
             <Briefcase className="size-3" aria-hidden />
           </div>
           <span className="text-[13px] font-semibold tracking-tight">{t('app.name')}</span>

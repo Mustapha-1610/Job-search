@@ -76,7 +76,7 @@ export function JobCard({
       onKeyDown={(e) => e.key === 'Enter' && onSelect()}
       className={cn(
         'flex cursor-pointer gap-3 border-b border-slate-100 px-4 py-3 text-left transition-colors last:border-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/50',
-        selected && 'bg-accent-50/60 dark:bg-accent-700/10'
+        selected && 'bg-accent-50/60 dark:bg-slate-800/70'
       )}
     >
       {onCheck && (
@@ -170,7 +170,7 @@ export function JobDetail({
             type="button"
             onClick={onApply}
             disabled={job.applied || applying}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent-600 px-4 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50"
+            className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent-600 px-4 text-sm font-medium text-accent-fg hover:bg-accent-700 disabled:opacity-50"
           >
             {job.applied ? t('results.alreadyApplied') : t('results.apply')}
           </button>

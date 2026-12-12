@@ -11,7 +11,7 @@ import { cn } from '../lib/cn'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent-600 text-white hover:bg-accent-700 disabled:bg-accent-600/50',
+  primary: 'bg-accent-600 text-accent-fg hover:bg-accent-700 disabled:bg-accent-600/50',
   secondary:
     'border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800',
   ghost: 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800',
@@ -259,7 +259,7 @@ export function Chip({
       className={cn(
         'rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40',
         active
-          ? 'border-accent-600 bg-accent-600 text-white'
+          ? 'border-accent-600 bg-accent-600 text-accent-fg'
           : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
       )}
     >
@@ -352,7 +352,7 @@ export function PageHeader({
   return (
     <div className="mb-6 flex items-end justify-between gap-4">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="font-display text-2xl font-semibold tracking-tight dark:text-xl">{title}</h1>
         {description && (
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{description}</p>
         )}

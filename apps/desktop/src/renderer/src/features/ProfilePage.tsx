@@ -367,7 +367,7 @@ function ProfileForm() {
         </div>
       </Card>
 
-      <div className="sticky bottom-4 flex justify-end">
+      <div className="sticky bottom-0 -mx-8 -mb-6 mt-6 flex justify-end border-t border-slate-200 bg-slate-50/90 px-8 py-3 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
         <Button variant="primary" onClick={() => void save()}>
           {saved ? <Check className="size-4" aria-hidden /> : null}
           {saved ? t('common.saved') : t('profile.save')}

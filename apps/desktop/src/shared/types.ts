@@ -110,6 +110,21 @@ export interface AppSettings {
   letterLength: 'short' | 'standard'
   ai: AiSettings | null
   onboardingDone: boolean
+  /** Check GitHub Releases for a new version at start-up (packaged builds only). */
+  autoUpdate: boolean
+  /** Keep crash reports on this computer so the user can attach them to a report. */
+  crashReports: boolean
+  /** The short first-run tour has been seen. */
+  tourDone: boolean
+}
+
+export interface UpdateStatus {
+  state:
+    'idle' | 'devBuild' | 'checking' | 'upToDate' | 'available' | 'downloading' | 'ready' | 'error'
+  version: string
+  next?: string
+  percent?: number
+  message?: string
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -119,7 +134,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   letterTone: 'neutral',
   letterLength: 'standard',
   ai: null,
-  onboardingDone: false
+  onboardingDone: false,
+  autoUpdate: true,
+  crashReports: false,
+  tourDone: false
 }
 
 // ---- CVs ----
@@ -317,6 +335,8 @@ export interface SourceInfo {
   applyMode: ApplyMode
   enabled: boolean
   credit: string
+  /** How this source did in the last search, when it took part. */
+  last?: { state: string; found: number; message: string }
 }
 
 export type PlatformVerdict = 'search_and_apply' | 'search_only' | 'manual_only' | 'not_supported'

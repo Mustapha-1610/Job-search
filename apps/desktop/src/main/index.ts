@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, net, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, net, session, shell, crashReporter } from 'electron'
 import { openDatabase, type AppDatabase } from './db/client'
 import { Repo } from './db/repo'
 import { createHandlers } from './ipc/handlers'
@@ -14,6 +14,7 @@ import { openAndFill } from './apply/browser'
 import { builtInConnectors, createContext } from './connectors/registry'
 import { userSourceConnector, type UserSourceConfig } from './connectors/user'
 import type { CompanyBoard, SourceConnector } from './connectors/types'
+import { Updater } from './updater'
 
 let db: AppDatabase | undefined
 let mainWindow: BrowserWindow | null = null
@@ -46,6 +47,9 @@ function serveAtsFixtures(dir: string): void {
   })
 }
 
+/** Height of the app's own title bar; must match the renderer's TitleBar (h-10). */
+const TITLE_BAR_HEIGHT = 40
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1360,
@@ -55,6 +59,14 @@ function createWindow(): BrowserWindow {
     show: false,
     title: 'Job Finder',
     backgroundColor: '#f8fafc',
+    // The app draws its own title bar so it blends with the UI. Windows/Linux keep
+    // native window buttons as an overlay; macOS keeps its traffic lights.
+    titleBarStyle: 'hidden',
+    ...(process.platform === 'darwin'
+      ? { trafficLightPosition: { x: 14, y: 13 } }
+      : {
+          titleBarOverlay: { color: '#00000000', symbolColor: '#475569', height: TITLE_BAR_HEIGHT }
+        }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -103,6 +115,9 @@ app.whenReady().then(() => {
   const toolsDir = join(dataDir, 'tools')
   db = openDatabase({ filename: databaseFile(), migrationsFolder: migrationsFolder() })
   const repo = new Repo(db)
+  const updater = new Updater()
+  // Opt-in only: minidumps stay in the crashDumps folder; nothing is uploaded.
+  if (repo.getSettings().crashReports) crashReporter.start({ uploadToServer: false })
 
   let cachedLlm: { key: string; client: LlmClient } | null = null
   const llm = (): LlmClient | null => {
@@ -166,11 +181,17 @@ app.whenReady().then(() => {
       openPath: async (path) => {
         await shell.openPath(path)
       },
+      updater,
+      setTitleBarColors: (symbolColor) => {
+        if (process.platform === 'darwin' || !mainWindow) return
+        mainWindow.setTitleBarOverlay({ color: '#00000000', symbolColor, height: TITLE_BAR_HEIGHT })
+      },
       htmlToPdf,
       fetchText: (url) => fetchCtx.fetchText(url, { headers: { accept: 'text/html,*/*' } })
     })
   )
   mainWindow = createWindow()
+  updater.start(repo.getSettings().autoUpdate)
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) mainWindow = createWindow()

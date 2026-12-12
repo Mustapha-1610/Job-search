@@ -88,3 +88,12 @@ describe('LaTeX CV parser', () => {
     expect(textToLatex('50% & $5_x')).toBe('50\\% \\& \\$5\\_x')
   })
 })
+
+it('imports a PDF CV as text with sections', async () => {
+  const { importCv } = await import('../../src/main/cv/import')
+  const pdf = readFileSync(join(__dirname, '../fixtures/cv/swe-tectonic.pdf'))
+  const cv = await importCv(pdf, 'cv.pdf')
+  expect(cv.format).toBe('pdf')
+  expect(cv.source).toMatch(/Experience/i)
+  expect(cv.content.sections.length).toBeGreaterThan(1)
+})

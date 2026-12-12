@@ -132,6 +132,33 @@ describe('search', () => {
     expect(results[0]?.best?.grade).toBe('B')
   })
 
+  it('pauses ranking and resumes where it stopped', async () => {
+    let calls = 0
+    const llm: LlmClient = {
+      label: 'fake',
+      tier: 'small',
+      complete: async () => {
+        calls++
+        await new Promise((r) => setTimeout(r, 10))
+        return '{"score": 70, "fit": "ok", "gaps": "", "redFlags": "", "salary": "", "adLanguage": "en"}'
+      }
+    }
+    const jobs = Array.from({ length: 8 }, (_, i) =>
+      job({ sourceJobId: String(i), title: `Customer Support ${i}`, url: `https://e.x/p${i}` })
+    )
+    const { repo, service, filters } = setup([connector('a', jobs)], llm)
+    service.setRankingPaused(true)
+    const runId = repo.createRun(filters)
+    const done = service.run(runId, filters, new AbortController().signal)
+    await new Promise((r) => setTimeout(r, 400))
+    const whilePaused = calls
+    expect(whilePaused).toBeLessThanOrEqual(1)
+    service.setRankingPaused(false)
+    const status = await done
+    expect(status.state).toBe('done')
+    expect(calls).toBeGreaterThanOrEqual(8)
+  })
+
   it('ranks with the model after a keyword-only run', async () => {
     const { repo, service, filters } = setup([connector('a', [job({})])])
     await service.run(repo.createRun(filters), filters, new AbortController().signal)

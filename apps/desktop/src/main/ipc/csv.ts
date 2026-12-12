@@ -1,8 +1,11 @@
 import type { ApplicationWithJob } from '@shared/types'
 
 const cell = (v: string | number | null | undefined): string => {
-  const s = String(v ?? '')
-  return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  let s = String(v ?? '')
+  // Job data comes from the web: a title like "=HYPERLINK(...)" must not run as
+  // a formula when the file is opened in Excel, Numbers or LibreOffice.
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`
+  return /[",\r\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 
 /** CSV with a UTF-8 BOM so Excel and Numbers open accents correctly. */

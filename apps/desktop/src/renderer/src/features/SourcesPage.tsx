@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
-import { ExternalLink, Plus, Search, Trash2 } from 'lucide-react'
+import { ExternalLink, Flag, Plus, Search, Trash2 } from 'lucide-react'
 import type { PlatformCheckResult, SourceInfo } from '@shared/types'
 import {
   Alert,
@@ -27,6 +27,29 @@ const VERDICT_TONE = {
   not_supported: 'red'
 } as const
 
+const ISSUES_URL = 'https://github.com/Mustapha-1610/Job-search/issues/new'
+
+/**
+ * Opens a pre-filled GitHub issue for a source that stopped working. Holds only
+ * technical details (source, last result, app version): no profile or CV data.
+ */
+async function reportSource(
+  s: SourceInfo,
+  info: { version: string; platform: string } | undefined
+): Promise<void> {
+  const body = [
+    `Source: ${s.name} (${s.id})`,
+    `Homepage: ${s.homepage || '-'}`,
+    `Last search: ${s.last ? `${s.last.state}, ${s.last.found} jobs` : 'not used yet'}`,
+    `Message: ${s.last?.message || '-'}`,
+    `App: ${info?.version ?? '?'} on ${info?.platform ?? '?'}`,
+    '',
+    'What went wrong (optional):'
+  ].join('\n')
+  const url = `${ISSUES_URL}?${new URLSearchParams({ title: `Source not working: ${s.name}`, labels: 'source', body })}`
+  await call('app:openExternal', url)
+}
+
 export function SourcesPage() {
   const { t } = useTranslation()
   const qc = useQueryClient()
@@ -34,6 +57,7 @@ export function SourcesPage() {
   const [kind, setKind] = useState<'all' | SourceInfo['kind']>('all')
   const list = (sources.data ?? []).filter((s) => kind === 'all' || s.kind === kind)
   const refresh = (): void => void qc.invalidateQueries({ queryKey: ['sources:list'] })
+  const info = useIpc('app:info')
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -72,7 +96,21 @@ export function SourcesPage() {
                       ? t('sources.global')
                       : s.regions.slice(0, 8).join(', ') + (s.regions.length > 8 ? '…' : '')}
                   </p>
+                  {s.last?.state === 'failed' && (
+                    <p className="mt-0.5 truncate text-xs text-red-700 dark:text-red-400">
+                      {t('sources.lastFailed', { message: s.last.message })}
+                    </p>
+                  )}
                 </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={t('sources.report', { name: s.name })}
+                  title={t('sources.report', { name: s.name })}
+                  onClick={() => void reportSource(s, info.data)}
+                >
+                  <Flag className="size-4" aria-hidden />
+                </Button>
                 {s.homepage && (
                   <Button
                     size="sm"

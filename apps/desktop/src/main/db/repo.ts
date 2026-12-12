@@ -222,6 +222,17 @@ export class Repo {
       .run()
   }
 
+  /** Stats saved with the most recent finished search, or null. */
+  lastRunStats(): unknown {
+    const row = this.db
+      .select({ stats: t.searchRun.stats })
+      .from(t.searchRun)
+      .orderBy(desc(t.searchRun.id))
+      .limit(1)
+      .get()
+    return row ? json<unknown>(row.stats, null) : null
+  }
+
   lastRunId(): number | null {
     return (
       this.db

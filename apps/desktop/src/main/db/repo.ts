@@ -234,7 +234,14 @@ export class Repo {
   }
 
   /** Adds a job the user found on a Manual-only platform (LinkedIn, Indeed, ...). */
-  addManualJob(j: { url: string; title: string; company: string; description: string }): number {
+  addManualJob(j: {
+    url: string
+    title: string
+    company: string
+    description: string
+    atsType?: Job['atsType']
+    applyMode?: Job['applyMode']
+  }): number {
     const fp = `manual:${j.url}`
     const existing = this.db
       .select({ id: t.job.id })
@@ -250,13 +257,13 @@ export class Repo {
         sourceId: 'manual',
         sourceJobId: j.url,
         url: j.url,
-        applyUrl: '',
+        applyUrl: j.atsType && j.atsType !== 'unknown' ? j.url : '',
         company: j.company,
         title: j.title,
         country: '',
         description: j.description,
-        applyMode: 'manual',
-        atsType: 'unknown'
+        applyMode: j.applyMode ?? 'manual',
+        atsType: j.atsType ?? 'unknown'
       })
       .returning({ id: t.job.id })
       .get().id

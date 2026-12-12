@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- Simplified copy of a Lever application page (field names and labels as on jobs.lever.co). -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Globex - Customer Success Associate</title>
+  </head>
+  <body>
+    <div class="posting-headline"><h2>Customer Success Associate</h2></div>
+    <form id="application-form" method="POST" enctype="multipart/form-data">
+      <ul>
+        <li class="application-question">
+          <label><div class="application-label">Resume/CV ✱</div><input type="file" name="resume" id="resume-upload-input" /></label>
+        </li>
+        <li class="application-question">
+          <label><div class="application-label">Full name ✱</div><input type="text" name="name" required /></label>
+        </li>
+        <li class="application-question">
+          <label><div class="application-label">Email ✱</div><input type="email" name="email" required /></label>
+        </li>
+        <li class="application-question">
+          <label><div class="application-label">Phone</div><input type="text" name="phone" /></label>
+        </li>
+        <li class="application-question">
+          <label><div class="application-label">Current company</div><input type="text" name="org" /></label>
+        </li>
+        <li class="application-question">
+          <label><div class="application-label">LinkedIn URL</div><input type="text" name="urls[LinkedIn]" /></label>
+        </li>
+        <li class="application-question">
+          <label><div class="application-label">Additional information</div><textarea name="comments"></textarea></label>
+        </li>
+      </ul>
+      <button type="submit" id="btn-submit" class="template-btn-submit">Submit application</button>
+    </form>
+    <script>
+      document.getElementById('application-form').addEventListener('submit', async (e) => {
+        e.preventDefault()
+        const data = {}
+        for (const [k, v] of new FormData(e.target)) if (typeof v === 'string') data[k] = v
+        data.resume = document.getElementById('resume-upload-input').files[0]?.name ?? ''
+        await fetch('/__submitted', { method: 'POST', body: JSON.stringify(data) })
+        location.href = location.pathname.replace(/\/$/, '') + '/confirmation'
+      })
+    </script>
+  </body>
+</html>

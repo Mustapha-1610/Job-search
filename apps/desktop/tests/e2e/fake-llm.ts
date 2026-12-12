@@ -20,6 +20,26 @@ export const LETTER = [
   'Alex Martin'
 ].join('\n')
 
+/** A letter that passes every check for a CV listing customer support, Zendesk, TypeScript and React. */
+export function goodLetter(title: string, company: string, extra = ''): string {
+  return [
+    'Dear Hiring Team,',
+    '',
+    `I would like to apply for the ${title} position at ${company}. The ad describes a team that helps customers with technical questions and writes clear answers, which matches how I have worked so far.`,
+    '',
+    'In my current role I handle customer support by email and chat in English and French. Most days start in Zendesk, where I sort the queue, answer the questions I can solve and send detailed bug reports to the engineers when something is broken. Writing short help articles after a tricky case has cut down repeat questions on my team.',
+    '',
+    `Outside support work I build small tools in TypeScript and React. That habit helps when a customer describes a problem in vague terms, because I can usually reproduce it and explain what is going on in plain words.${extra}`,
+    '',
+    `${company} asks for patience, written English and an interest in the product. You will find all of that in my CV, along with examples of calm handling of difficult calls.`,
+    '',
+    'My start date is flexible and I can begin straight away. A short call to talk about the role would be welcome.',
+    '',
+    'Kind regards,',
+    'Alex Martin'
+  ].join('\n')
+}
+
 function answer(system: string, prompt: string): string {
   const all = `${system}\n${prompt}`
   if (all.includes('connection test')) return '{"ok": true, "word": "ready"}'
@@ -30,6 +50,14 @@ function answer(system: string, prompt: string): string {
     return '{"requirements": ["customer support", "clear writing"], "mustHaves": ["English"], "contactName": "", "companyFacts": [], "adLanguage": "en", "screeningQuestions": []}'
   if (all.includes('"answer"')) return '{"answer": "Yes", "needsUser": false}'
   if (all.includes('"score"')) return '{"score": 70, "summary": "Clear CV.", "items": []}'
+  const title = /Title: (.+)/.exec(prompt)?.[1]?.trim()
+  const company = /Company: (.+)/.exec(prompt)?.[1]?.trim()
+  if (title && company)
+    return goodLetter(
+      title,
+      company,
+      company.includes('Initech') ? ' I also run Kubernetes clusters.' : ''
+    )
   return LETTER
 }
 

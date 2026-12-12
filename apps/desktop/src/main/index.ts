@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, shell } from 'electron'
+import { app, BrowserWindow, dialog, net, session, shell } from 'electron'
 import { openDatabase, type AppDatabase } from './db/client'
 import { Repo } from './db/repo'
 import { createHandlers } from './ipc/handlers'
@@ -20,6 +20,31 @@ let mainWindow: BrowserWindow | null = null
 
 // End-to-end tests point the whole profile (database, keys, tools) at a temp folder.
 if (process.env.JF_USER_DATA) app.setPath('userData', process.env.JF_USER_DATA)
+
+/**
+ * Test only: JF_ATS_FIXTURES=<dir> serves recorded Greenhouse and Lever forms
+ * from <dir> inside the apply window instead of the real sites, and writes what
+ * the form sent to <dir>/submitted-<host>.json. Never set in normal use.
+ */
+function serveAtsFixtures(dir: string): void {
+  const pages: Record<string, string> = {
+    'boards.greenhouse.io': 'greenhouse.html',
+    'jobs.lever.co': 'lever.html'
+  }
+  session.fromPartition('persist:apply').protocol.handle('https', async (req) => {
+    const url = new URL(req.url)
+    const page = pages[url.hostname]
+    if (!page) return net.fetch(req, { bypassCustomProtocolHandlers: true })
+    if (req.method === 'POST' && url.pathname === '/__submitted') {
+      writeFileSync(join(dir, `submitted-${url.hostname}.json`), await req.text())
+      return new Response('ok')
+    }
+    const file = url.pathname.endsWith('/confirmation') ? 'confirmation.html' : page
+    return new Response(readFileSync(join(dir, file)), {
+      headers: { 'content-type': 'text/html; charset=utf-8' }
+    })
+  })
+}
 
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -73,6 +98,7 @@ async function htmlToPdf(html: string): Promise<Buffer> {
 }
 
 app.whenReady().then(() => {
+  if (process.env.JF_ATS_FIXTURES) serveAtsFixtures(process.env.JF_ATS_FIXTURES)
   const dataDir = app.getPath('userData')
   const toolsDir = join(dataDir, 'tools')
   db = openDatabase({ filename: databaseFile(), migrationsFolder: migrationsFolder() })

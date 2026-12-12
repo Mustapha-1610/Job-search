@@ -19,6 +19,7 @@ import type { ApplyService } from '../apply/service'
 import { RANK_PROMPT_VERSION } from '../prompts'
 import { checkPlatform } from '../platform/check'
 import { toSourceInfo } from '../connectors/registry'
+import { applyModeFor, detectAts } from '../connectors/ats'
 import type { SourceConnector } from '../connectors/types'
 import { applyContentEdits } from '../writing/pipeline'
 import { applicationsCsv } from './csv'
@@ -320,8 +321,11 @@ export function createHandlers(ctx: HandlerContext): IpcHandlers {
     },
     'jobs:saved': () => repo.savedJobs(RANK_PROMPT_VERSION),
     'jobs:addByUrl': ({ url, title, company, description }) => {
-      const id = repo.addManualJob({ url, title, company, description })
-      return { jobId: id, manualOnly: true }
+      // A pasted link to a known company ATS (Greenhouse, Lever...) can be filled for the user.
+      const atsType = detectAts(url)
+      const applyMode = applyModeFor(atsType)
+      const id = repo.addManualJob({ url, title, company, description, atsType, applyMode })
+      return { jobId: id, manualOnly: applyMode === 'manual' }
     },
 
     'apply:start': ({ jobIds, allowDuplicate }) => ctx.apply.start(jobIds, allowDuplicate),

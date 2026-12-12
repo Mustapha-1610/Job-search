@@ -1,11 +1,21 @@
 import type { SourceInfo } from '@shared/types'
 import { companyBoardsConnector } from './boards'
 import { eures } from './eures'
+import { baJobsuche, jobtech } from './national'
 import { himalayas, jobicy, remoteok, remotive } from './remote'
 import type { CompanyBoard, ConnectorContext, SourceConnector } from './types'
 
 export function builtInConnectors(extraBoards: () => CompanyBoard[]): SourceConnector[] {
-  return [eures, remotive, himalayas, jobicy, remoteok, companyBoardsConnector(extraBoards)]
+  return [
+    eures,
+    baJobsuche,
+    jobtech,
+    remotive,
+    himalayas,
+    jobicy,
+    remoteok,
+    companyBoardsConnector(extraBoards)
+  ]
 }
 
 export function toSourceInfo(c: SourceConnector, enabled: boolean): SourceInfo {

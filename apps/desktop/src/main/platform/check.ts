@@ -20,6 +20,8 @@ const BLOCKED: [RegExp, string, string][] = [
 
 const BUILT_IN: [RegExp, string, string][] = [
   [/(^|\.)europa\.eu$/, 'EURES', 'eures'],
+  [/(^|\.)arbeitsagentur\.de$/, 'Bundesagentur für Arbeit', 'ba'],
+  [/(^|\.)(arbetsformedlingen|jobtechdev)\.se$/, 'Arbetsförmedlingen', 'jobtech'],
   [/(^|\.)remotive\.com$/, 'Remotive', 'remotive'],
   [/(^|\.)himalayas\.app$/, 'Himalayas', 'himalayas'],
   [/(^|\.)jobicy\.com$/, 'Jobicy', 'jobicy'],

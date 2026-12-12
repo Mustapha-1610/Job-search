@@ -231,6 +231,8 @@ export function JobDetail({
 
 const CREDITS: Record<string, string> = {
   eures: 'EURES',
+  ba: 'Bundesagentur für Arbeit',
+  jobtech: 'Arbetsförmedlingen',
   remotive: 'Remotive',
   himalayas: 'Himalayas',
   jobicy: 'Jobicy',

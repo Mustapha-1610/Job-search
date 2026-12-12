@@ -1,4 +1,4 @@
-import type { SourceConnector } from './types'
+import type { NormalizedJob, SourceConnector } from './types'
 import { finish, isoDate, matchesQuery, stripHtml, toEmployment } from './util'
 
 /**
@@ -7,20 +7,73 @@ import { finish, isoDate, matchesQuery, stripHtml, toEmployment } from './util'
  * fixed value for everyone (not a personal key). See docs/sources/ba-jobsuche.md.
  */
 const BA_BASE = 'https://rest.arbeitsagentur.de/jobboerse/jobsuche-service'
-/** The agency moves its search path between versions; try the current ones in order. */
-const BA_PATHS = ['/pc/v4/app/jobs', '/pc/v6/jobs', '/pc/v4/jobs']
+/** The agency moves its search path between versions; the current one first. */
+const BA_PATHS = ['/pc/v6/jobs', '/pc/v4/app/jobs', '/pc/v4/jobs']
 const BA_HEADERS = { 'X-API-Key': 'jobboerse-jobsuche', Accept: 'application/json' }
 
+/** One ad, in either the v6 shape (ergebnisliste) or the older v4 shape (stellenangebote). */
 interface BaJob {
-  refnr?: string
   referenznummer?: string
+  refnr?: string
+  stellenangebotsTitel?: string
   titel?: string
+  hauptberuf?: string
   beruf?: string
+  alleBerufe?: string[]
+  firma?: string
   arbeitgeber?: string
-  arbeitsort?: { ort?: string; region?: string; land?: string }
+  stellenangebotsart?: string
+  arbeitszeitVollzeit?: boolean
+  stellenlokationen?: { adresse?: { ort?: string; region?: string } }[]
+  arbeitsort?: { ort?: string; region?: string }
+  datumErsteVeroeffentlichung?: string
   aktuelleVeroeffentlichungsdatum?: string
-  eintrittsdatum?: string
+  veroeffentlichungszeitraum?: { von?: string }
   externeUrl?: string
+}
+
+type BaResponse = { ergebnisliste?: BaJob[]; stellenangebote?: BaJob[] }
+
+function baToJob(j: BaJob, remote: boolean): NormalizedJob | null {
+  const refnr = j.referenznummer ?? j.refnr
+  const title = j.stellenangebotsTitel ?? j.titel ?? j.hauptberuf ?? j.beruf ?? ''
+  if (!refnr || !title) return null
+  const place = j.stellenlokationen?.[0]?.adresse ?? j.arbeitsort
+  const kind = (j.stellenangebotsart ?? '').toUpperCase()
+  const employmentType: NormalizedJob['employmentType'] = /PRAKTIKUM|TRAINEE/.test(kind)
+    ? 'internship'
+    : j.arbeitszeitVollzeit === true
+      ? 'full_time'
+      : j.arbeitszeitVollzeit === false
+        ? 'part_time'
+        : 'unknown'
+  const jobs = [j.hauptberuf ?? j.beruf, ...(j.alleBerufe ?? [])].filter(
+    (x, i, all): x is string => !!x && all.indexOf(x) === i
+  )
+  return finish(
+    {
+      sourceId: 'ba',
+      sourceJobId: refnr,
+      url: `https://www.arbeitsagentur.de/jobsuche/jobdetail/${encodeURIComponent(refnr)}`,
+      applyUrl: j.externeUrl ?? '',
+      company: j.firma ?? j.arbeitgeber ?? '',
+      title,
+      country: 'DE',
+      city: place?.ort ?? '',
+      workMode: remote ? 'remote' : 'unknown',
+      employmentType,
+      postedAt: isoDate(
+        j.datumErsteVeroeffentlichung ??
+          j.veroeffentlichungszeitraum?.von ??
+          j.aktuelleVeroeffentlichungsdatum
+      ),
+      salaryText: '',
+      description: [jobs.join(', '), place?.region?.replace(/_/g, ' ').toLowerCase()]
+        .filter(Boolean)
+        .join(' · ')
+    },
+    'manual'
+  )
 }
 
 export const baJobsuche: SourceConnector = {
@@ -42,18 +95,20 @@ export const baJobsuche: SourceConnector = {
       ...(q.workModes.includes('remote') ? ['ho'] : [])
     ]
     const internshipOnly = q.employmentTypes.length === 1 && q.employmentTypes[0] === 'internship'
+    const remoteOnly = q.workModes.length === 1 && q.workModes[0] === 'remote'
     const keywords = q.keywords.length > 0 ? q.keywords.slice(0, 4) : ['']
+    const seen = new Set<string>()
     for (const was of keywords) {
       const params = new URLSearchParams({ page: '1', size: '50', pav: 'false' })
       if (was) params.set('was', was)
       if (days !== null) params.set('veroeffentlichtseit', String(days))
       if (hours.length) params.set('arbeitszeit', hours.join(';'))
       params.set('angebotsart', internshipOnly ? '34' : '1')
-      let res: { stellenangebote?: BaJob[] } | null = null
+      let res: BaResponse | null = null
       let lastError: unknown = null
       for (const path of BA_PATHS) {
         try {
-          res = await ctx.fetchJson<{ stellenangebote?: BaJob[] }>(`${BA_BASE}${path}?${params}`, {
+          res = await ctx.fetchJson<BaResponse>(`${BA_BASE}${path}?${params}`, {
             headers: BA_HEADERS
           })
           break
@@ -62,30 +117,11 @@ export const baJobsuche: SourceConnector = {
         }
       }
       if (!res) throw lastError
-      for (const j of res.stellenangebote ?? []) {
-        const refnr = j.refnr ?? j.referenznummer
-        if (!refnr) continue
-        const title = j.titel || j.beruf || ''
-        const job = finish(
-          {
-            sourceId: 'ba',
-            sourceJobId: refnr,
-            url: `https://www.arbeitsagentur.de/jobsuche/jobdetail/${encodeURIComponent(refnr)}`,
-            applyUrl: j.externeUrl ?? '',
-            company: j.arbeitgeber ?? '',
-            title,
-            country: 'DE',
-            city: j.arbeitsort?.ort ?? '',
-            workMode: hours.includes('ho') ? 'remote' : 'unknown',
-            employmentType: internshipOnly
-              ? 'internship'
-              : toEmployment(hours.length === 1 ? (hours[0] === 'tz' ? 'part' : 'full') : ''),
-            postedAt: isoDate(j.aktuelleVeroeffentlichungsdatum),
-            salaryText: '',
-            description: [j.beruf, j.arbeitsort?.region].filter(Boolean).join(' · ')
-          },
-          'manual'
-        )
+      for (const raw of res.ergebnisliste ?? res.stellenangebote ?? []) {
+        const job = baToJob(raw, remoteOnly)
+        if (!job || seen.has(job.sourceJobId)) continue
+        seen.add(job.sourceJobId)
+        if (internshipOnly) job.employmentType = 'internship'
         if (matchesQuery(job, { ...q, keywords: [], countries: [] })) yield job
       }
     }

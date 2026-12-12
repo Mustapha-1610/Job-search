@@ -71,4 +71,44 @@ describe('model server address', () => {
       'https://openrouter.ai/api/v1'
     )
   })
+
+  it('turns off hidden thinking for Ollama', async () => {
+    const { createServer } = await import('node:http')
+    const { createLlmClient } = await import('../../src/main/ai/client')
+    let body: Record<string, unknown> = {}
+    const server = createServer((req, res) => {
+      let raw = ''
+      req.on('data', (c) => (raw += c))
+      req.on('end', () => {
+        body = JSON.parse(raw)
+        res.setHeader('Content-Type', 'application/json')
+        res.end(
+          JSON.stringify({
+            id: '1',
+            object: 'chat.completion',
+            created: 0,
+            model: 'm',
+            choices: [
+              { index: 0, message: { role: 'assistant', content: '{}' }, finish_reason: 'stop' }
+            ]
+          })
+        )
+      })
+    })
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+    const port = (server.address() as { port: number }).port
+    const llm = createLlmClient(
+      {
+        provider: 'ollama',
+        model: 'm',
+        baseUrl: `http://127.0.0.1:${port}/v1`,
+        tier: 'small',
+        temperature: 0
+      },
+      null
+    )
+    await llm.complete({ system: 's', prompt: 'p' })
+    server.close()
+    expect(body.reasoning_effort).toBe('none')
+  })
 })

@@ -102,7 +102,11 @@ export function createLlmClient(settings: AiSettings, apiKey: string | null): Ll
           temperature: opts.temperature ?? settings.temperature,
           maxOutputTokens: opts.maxOutputTokens ?? 2000,
           abortSignal: opts.signal,
-          maxRetries: 1
+          maxRetries: 1,
+          // Thinking models (Gemma 4, Qwen) spend the whole token budget on hidden
+          // reasoning and return empty text; Ollama turns it off with "none".
+          providerOptions:
+            settings.provider === 'ollama' ? { ollama: { reasoningEffort: 'none' } } : undefined
         })
         return text
       })

@@ -229,3 +229,30 @@ export function novelWords(text: string, sources: string[]): string[] {
   }
   return [...out]
 }
+
+const FIRST_PERSON =
+  /(^|[^a-z])(i|i'm|i've|my|me|je|j'|mon|ma|mes|moi|io|ho|mio|mia|miei|mie|ich|mein|meine|mir|mich|yo|mi|mis)(?=$|[^a-z])/i
+const SECOND_PERSON =
+  /(^|[^a-z])(you|your|yours|vous|votre|vos|voi|vostro|vostra|vostri|lei|sie|ihr|ihre|ihrem|ihren|euer|usted|su|sus)(?=$|[^a-z])/i
+
+/**
+ * Letter-only relaxation: a tool named in the job ad may be mentioned when the
+ * sentence talks about the company ("your team uses Java"), but never in a
+ * sentence where the applicant claims it ("I built ... with Java").
+ */
+export function checkLetterFacts(
+  letter: string,
+  allowedSources: string[],
+  adText: string
+): FactViolation[] {
+  const adTerms = new Set(termsIn(adText))
+  const sentences = letter.split(/(?<=[.!?])\s+|\n+/)
+  return checkFacts(letter, allowedSources).filter((v) => {
+    if (v.kind !== 'term' || !adTerms.has(v.value)) return true
+    const esc = v.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const re = new RegExp(`(^|[^a-z0-9+#.])${esc}(?=$|[^a-z0-9+#])`)
+    return sentences
+      .filter((s) => re.test(norm(s)))
+      .some((s) => FIRST_PERSON.test(norm(s)) && !SECOND_PERSON.test(norm(s)))
+  })
+}

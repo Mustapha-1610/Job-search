@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { autoFix, lintText } from '../../src/main/writing/humanizer'
-import { checkFacts, novelWords } from '../../src/main/writing/factGuard'
+import { checkFacts, checkLetterFacts, novelWords } from '../../src/main/writing/factGuard'
 
 describe('humanizer linter', () => {
   it('flags stock AI words, contrasts, dashes and exclamation marks', () => {
@@ -59,6 +59,23 @@ describe('fact guard', () => {
     expect(checkFacts("J'ai réduit le temps de réponse de 40%.", [cv])).toEqual([])
     expect(checkFacts('Ho risposto ai clienti con Zendesk.', [cv])).toEqual([])
     expect(checkFacts('Built an AI chatbot.', [`${cv} Chatbot built with Gemini.`])).toEqual([])
+  })
+
+  it("lets a letter name the company's tools but not claim them", () => {
+    const ad = 'Our team uses Java and Kafka every day.'
+    expect(
+      checkLetterFacts('I am drawn to this role because your team uses Java.', [cv], ad)
+    ).toEqual([])
+    expect(checkLetterFacts('Votre équipe utilise Java au quotidien.', [cv], ad)).toEqual([])
+    expect(checkLetterFacts('I built three services in Java.', [cv], ad)).toContainEqual({
+      kind: 'term',
+      value: 'java'
+    })
+    // Not in the ad either: always a violation.
+    expect(checkLetterFacts('Your team uses Kubernetes.', [cv], ad)).toContainEqual({
+      kind: 'term',
+      value: 'kubernetes'
+    })
   })
 
   it('finds soft claims a CV rewrite adds', () => {

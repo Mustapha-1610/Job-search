@@ -1,4 +1,6 @@
 import type { NormalizedJob, SourceConnector } from './types'
+import { guessCountry } from '@shared/countries'
+import { withLocalKeywords } from '../search/keywords'
 import { finish, isoDate, matchesQuery, stripHtml, toEmployment } from './util'
 
 /**
@@ -24,8 +26,8 @@ interface BaJob {
   arbeitgeber?: string
   stellenangebotsart?: string
   arbeitszeitVollzeit?: boolean
-  stellenlokationen?: { adresse?: { ort?: string; region?: string } }[]
-  arbeitsort?: { ort?: string; region?: string }
+  stellenlokationen?: { adresse?: { ort?: string; region?: string; land?: string } }[]
+  arbeitsort?: { ort?: string; region?: string; land?: string }
   datumErsteVeroeffentlichung?: string
   aktuelleVeroeffentlichungsdatum?: string
   veroeffentlichungszeitraum?: { von?: string }
@@ -33,6 +35,53 @@ interface BaJob {
 }
 
 type BaResponse = { ergebnisliste?: BaJob[]; stellenangebote?: BaJob[] }
+
+/** BA gives the country as an upper-case German name ("DEUTSCHLAND", "PORTUGAL"). */
+const BA_LANDS: Record<string, string> = {
+  DEUTSCHLAND: 'DE',
+  OESTERREICH: 'AT',
+  ÖSTERREICH: 'AT',
+  SCHWEIZ: 'CH',
+  FRANKREICH: 'FR',
+  ITALIEN: 'IT',
+  SPANIEN: 'ES',
+  PORTUGAL: 'PT',
+  NIEDERLANDE: 'NL',
+  BELGIEN: 'BE',
+  LUXEMBURG: 'LU',
+  POLEN: 'PL',
+  TSCHECHIEN: 'CZ',
+  DAENEMARK: 'DK',
+  DÄNEMARK: 'DK',
+  SCHWEDEN: 'SE',
+  NORWEGEN: 'NO',
+  FINNLAND: 'FI',
+  IRLAND: 'IE',
+  GRIECHENLAND: 'GR',
+  UNGARN: 'HU',
+  RUMAENIEN: 'RO',
+  RUMÄNIEN: 'RO',
+  KROATIEN: 'HR',
+  SLOWAKEI: 'SK',
+  SLOWENIEN: 'SI',
+  BULGARIEN: 'BG',
+  TUNESIEN: 'TN',
+  MAROKKO: 'MA',
+  'VEREINIGTES KOENIGREICH': 'GB',
+  'VEREINIGTES KÖNIGREICH': 'GB',
+  GROSSBRITANNIEN: 'GB',
+  'VEREINIGTE STAATEN': 'US',
+  USA: 'US',
+  KANADA: 'CA',
+  'VEREINIGTE ARABISCHE EMIRATE': 'AE',
+  KATAR: 'QA'
+}
+
+function baCountry(land: string | undefined): string {
+  if (!land) return 'DE'
+  const key = land.trim().toUpperCase()
+  return BA_LANDS[key] ?? guessCountry(land) ?? ''
+}
 
 function baToJob(j: BaJob, remote: boolean): NormalizedJob | null {
   const refnr = j.referenznummer ?? j.refnr
@@ -58,14 +107,15 @@ function baToJob(j: BaJob, remote: boolean): NormalizedJob | null {
       applyUrl: j.externeUrl ?? '',
       company: j.firma ?? j.arbeitgeber ?? '',
       title,
-      country: 'DE',
+      country: baCountry(place?.land),
       city: place?.ort ?? '',
       workMode: remote ? 'remote' : 'unknown',
       employmentType,
+      // The current publication start; the first publication is often weeks older.
       postedAt: isoDate(
-        j.datumErsteVeroeffentlichung ??
-          j.veroeffentlichungszeitraum?.von ??
-          j.aktuelleVeroeffentlichungsdatum
+        j.veroeffentlichungszeitraum?.von ??
+          j.aktuelleVeroeffentlichungsdatum ??
+          j.datumErsteVeroeffentlichung
       ),
       salaryText: '',
       description: [jobs.join(', '), place?.region?.replace(/_/g, ' ').toLowerCase()]
@@ -96,7 +146,13 @@ export const baJobsuche: SourceConnector = {
     ]
     const internshipOnly = q.employmentTypes.length === 1 && q.employmentTypes[0] === 'internship'
     const remoteOnly = q.workModes.length === 1 && q.workModes[0] === 'remote'
-    const keywords = q.keywords.length > 0 ? q.keywords.slice(0, 4) : ['']
+    const keywords =
+      q.keywords.length > 0
+        ? [
+            ...q.keywords.slice(0, 3),
+            ...withLocalKeywords(q.keywords, ['DE']).slice(q.keywords.length)
+          ].slice(0, 5)
+        : ['']
     const seen = new Set<string>()
     for (const was of keywords) {
       const params = new URLSearchParams({ page: '1', size: '50', pav: 'false' })

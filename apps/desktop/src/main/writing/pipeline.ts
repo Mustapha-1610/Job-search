@@ -18,7 +18,7 @@ import {
 } from '../ai/tasks'
 import { applyLatexEdits, contentToText, parseLatexCv, type CvEdit } from '../cv/latex'
 import { canWorkIn } from '../search/eligibility'
-import { checkFacts, novelWords } from './factGuard'
+import { checkFacts, checkLetterFacts, novelWords } from './factGuard'
 import { autoFix, lintText } from './humanizer'
 
 export const SUPPORTED_LETTER_LANGS = ['en', 'fr', 'it']
@@ -173,7 +173,7 @@ export async function prepareApplication(
   const [minWords, maxWords] = LETTER_WORDS[settings.letterLength]
   for (let round = 0; round < 2; round++) {
     const flags = lintText(letter, letterLanguage)
-    const facts = checkFacts(letter, letterSources)
+    const facts = checkLetterFacts(letter, letterSources, job.description)
     const words = letter.split(/\s+/).filter(Boolean).length
     const badLength = words < minWords || words > maxWords
     if (flags.length === 0 && facts.length === 0 && !badLength) break
@@ -254,7 +254,7 @@ export function runChecks(i: {
     message: cvFacts.map((v) => v.value).join(', ')
   })
   checks.push({ id: 'locked', ok: lockedFieldsUnchanged(i.base, i.tailored), message: '' })
-  const letterFacts = checkFacts(i.letter, i.letterSources)
+  const letterFacts = checkLetterFacts(i.letter, i.letterSources, i.job.description)
   checks.push({
     id: 'letterFacts',
     ok: letterFacts.length === 0,

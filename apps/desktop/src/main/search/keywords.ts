@@ -18,6 +18,8 @@ export function matchesTarget(t: JobTarget, title: string, description: string):
   })
 }
 
+export const KEYWORD_SCORE_CAP = 60
+
 /** Score without a model, from keyword overlap; used until a model is connected. */
 export function heuristicScore(t: JobTarget, title: string, description: string): number {
   const ttl = title.toLowerCase()
@@ -35,7 +37,11 @@ export function heuristicScore(t: JobTarget, title: string, description: string)
       .split(/\s+/)
       .every((w) => hay.includes(w))
   ).length
-  return Math.min(100, Math.round((inTitle > 0 ? 55 : 0) + (inBody / Math.max(1, kws.length)) * 40))
+  // Capped at 60 (grade C): a keyword match alone never outranks a model's B or A.
+  return Math.min(
+    KEYWORD_SCORE_CAP,
+    Math.round((inTitle > 0 ? 55 : 0) + (inBody / Math.max(1, kws.length)) * 40)
+  )
 }
 
 /**
@@ -171,4 +177,56 @@ export function plausibleForTarget(t: JobTarget, title: string): boolean {
   )
   if (specific.some((w) => hasTerm(ttl, w))) return true
   return families.some((terms) => terms.some((x) => hasTerm(ttl, x)))
+}
+
+/** Local-language search words per role family, for public job boards that search ad text. */
+const LOCAL_WORDS: Record<string, Record<string, string[]>> = {
+  software: {
+    it: ['sviluppatore', 'programmatore'],
+    fr: ['développeur', 'ingénieur logiciel'],
+    de: ['Softwareentwickler', 'Entwickler'],
+    es: ['desarrollador'],
+    pt: ['desenvolvedor'],
+    nl: ['ontwikkelaar'],
+    sv: ['utvecklare']
+  },
+  support: {
+    it: ['assistenza clienti', 'customer care'],
+    fr: ['service client', 'conseiller clientèle'],
+    de: ['Kundenservice', 'Kundenbetreuer'],
+    es: ['atención al cliente'],
+    pt: ['apoio ao cliente'],
+    nl: ['klantenservice'],
+    sv: ['kundtjänst']
+  }
+}
+
+const COUNTRY_LANG: Record<string, string> = {
+  IT: 'it',
+  FR: 'fr',
+  BE: 'fr',
+  LU: 'fr',
+  CH: 'de',
+  DE: 'de',
+  AT: 'de',
+  ES: 'es',
+  PT: 'pt',
+  NL: 'nl',
+  SE: 'sv'
+}
+
+/**
+ * The user's keywords plus local-language words for the role families they
+ * match, for the given countries ("software engineer" + IT adds "sviluppatore").
+ */
+export function withLocalKeywords(keywords: string[], countries: string[]): string[] {
+  const text = normalize(keywords.join(' '))
+  const families = Object.entries(FAMILIES)
+    .filter(([name, terms]) => text.includes(name) || terms.some((x) => hasTerm(text, x)))
+    .map(([name]) => name)
+  const langs = [...new Set(countries.map((c) => COUNTRY_LANG[c]).filter(Boolean))] as string[]
+  const extra = families.flatMap((f) =>
+    langs.flatMap((l) => LOCAL_WORDS[f]?.[l]?.slice(0, 1) ?? [])
+  )
+  return [...new Set([...keywords, ...extra])]
 }

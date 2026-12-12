@@ -1,3 +1,4 @@
+import { withLocalKeywords } from '../search/keywords'
 import { EURES_COUNTRIES } from '@shared/countries'
 import type { SourceConnector } from './types'
 import { finish, matchesQuery, stripHtml, toEmployment, isoDate } from './util'
@@ -50,8 +51,15 @@ export const eures: SourceConnector = {
       ...(q.employmentTypes.includes('internship') ? ['internship', 'apprenticeship'] : []),
       ...(q.employmentTypes.includes('contract') ? ['contract', 'temporary'] : [])
     ]
-    const keywords = q.keywords.length > 0 ? q.keywords : ['']
-    for (const keyword of keywords.slice(0, 4)) {
+    // Most ads are in the country's language: add local words ("sviluppatore") per role.
+    const keywords =
+      q.keywords.length > 0
+        ? [
+            ...q.keywords.slice(0, 3),
+            ...withLocalKeywords(q.keywords, q.countries).slice(q.keywords.length)
+          ].slice(0, 6)
+        : ['']
+    for (const keyword of keywords) {
       for (let page = 1; page <= 2; page++) {
         const body = {
           resultsPerPage: 50,

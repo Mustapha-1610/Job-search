@@ -314,3 +314,19 @@ describe('work rights', () => {
     expect(remote('Remote - Tunisia').eligible).toBe(true)
   })
 })
+
+describe('local search words', () => {
+  it('adds the country language for known roles', async () => {
+    const { withLocalKeywords } = await import('../../src/main/search/keywords')
+    expect(withLocalKeywords(['software engineer'], ['IT', 'FR'])).toEqual([
+      'software engineer',
+      'sviluppatore',
+      'développeur'
+    ])
+    expect(withLocalKeywords(['customer support'], ['DE'])).toEqual([
+      'customer support',
+      'Kundenservice'
+    ])
+    expect(withLocalKeywords(['pastry chef'], ['IT'])).toEqual(['pastry chef'])
+  })
+})

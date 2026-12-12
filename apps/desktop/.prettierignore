@@ -4,3 +4,7 @@ release
 package-lock.json
 drizzle
 CLAUDE.md
+prompts
+test-results
+playwright-report
+live-bad-boards.json

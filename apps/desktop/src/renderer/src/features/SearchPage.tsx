@@ -1,0 +1,328 @@
+import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useQueryClient } from '@tanstack/react-query'
+import { CheckCircle2, CircleAlert, Loader2, Pause, Play, Search, X } from 'lucide-react'
+import { REGIONS } from '@shared/countries'
+import {
+  MAX_COUNTRIES,
+  type EmploymentType,
+  type PostedWithin,
+  type SearchFilters,
+  type WorkMode
+} from '@shared/types'
+import {
+  Alert,
+  Button,
+  Card,
+  CardHeader,
+  Chip,
+  Field,
+  PageHeader,
+  TagInput
+} from '../components/ui'
+import { call, useIpc } from '../lib/api'
+import { countryName } from '../lib/format'
+import { useNav } from '../lib/nav'
+
+const WORK_MODES: WorkMode[] = ['remote', 'hybrid', 'onsite']
+const TYPES: EmploymentType[] = ['full_time', 'part_time', 'internship', 'contract']
+const POSTED: PostedWithin[] = ['1d', '3d', '7d', '14d', '30d', 'any']
+
+const EMPTY: SearchFilters = {
+  targetIds: [],
+  countries: [],
+  workModes: [],
+  employmentTypes: [],
+  postedWithin: '7d',
+  includeKeywords: [],
+  excludeKeywords: []
+}
+
+const toggle = <T,>(list: T[], v: T): T[] =>
+  list.includes(v) ? list.filter((x) => x !== v) : [...list, v]
+
+export function SearchPage() {
+  const { t } = useTranslation()
+  const go = useNav((s) => s.go)
+  const qc = useQueryClient()
+  const targets = useIpc('targets:list')
+  const last = useIpc('search:lastFilters')
+  const [edited, setFilters] = useState<SearchFilters | null>(null)
+  const filters: SearchFilters = edited ?? { ...EMPTY, ...(last.data ?? {}) }
+  const [error, setError] = useState('')
+  const [region, setRegion] = useState<string>('europe')
+  const status = useIpc('search:status', undefined, {
+    refetchInterval: (q) =>
+      q.state.data && ['searching', 'ranking'].includes(q.state.data.state) ? 800 : false
+  })
+  const running = !!status.data && ['searching', 'ranking'].includes(status.data.state)
+
+  useEffect(() => {
+    if (status.data?.state === 'done') void qc.invalidateQueries({ queryKey: ['search:results'] })
+  }, [status.data?.state, qc])
+
+  const set = (patch: Partial<SearchFilters>): void => setFilters({ ...filters, ...patch })
+  const tooMany = filters.countries.length >= MAX_COUNTRIES
+
+  const start = async (): Promise<void> => {
+    setError('')
+    try {
+      await call('search:start', filters)
+      void status.refetch()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
+
+  const canStart = filters.targetIds.length > 0 && filters.countries.length > 0 && !running
+
+  return (
+    <div className="mx-auto max-w-5xl">
+      <PageHeader title={t('search.title')} description={t('search.subtitle')} />
+      <div className="grid grid-cols-1 gap-5">
+        <Card>
+          <CardHeader title={t('search.targets')} description={t('search.targetsHint')} />
+          <div className="flex flex-wrap gap-2 p-5">
+            {targets.data?.length === 0 && (
+              <p className="text-sm text-slate-500">
+                {t('search.noTargets')}{' '}
+                <button
+                  className="font-medium text-accent-600 underline"
+                  onClick={() => go('profile')}
+                >
+                  {t('search.goToProfile')}
+                </button>
+              </p>
+            )}
+            {targets.data?.map((tg) => (
+              <Chip
+                key={tg.id}
+                active={filters.targetIds.includes(tg.id)}
+                onClick={() => set({ targetIds: toggle(filters.targetIds, tg.id) })}
+              >
+                {tg.label}
+              </Chip>
+            ))}
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title={t('search.countries', { count: filters.countries.length, max: MAX_COUNTRIES })}
+            description={t('search.countriesHint')}
+            actions={
+              filters.countries.length > 0 && (
+                <Button size="sm" variant="ghost" onClick={() => set({ countries: [] })}>
+                  {t('common.clear')}
+                </Button>
+              )
+            }
+          />
+          <div className="grid grid-cols-1 gap-4 p-5">
+            {filters.countries.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {filters.countries.map((c) => (
+                  <Chip
+                    key={c}
+                    active
+                    onClick={() => set({ countries: toggle(filters.countries, c) })}
+                  >
+                    {countryName(c)} ×
+                  </Chip>
+                ))}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-1">
+              {REGIONS.map((r) => (
+                <button
+                  key={r.id}
+                  onClick={() => setRegion(r.id)}
+                  className={`rounded-md px-3 py-1.5 text-xs font-medium ${region === r.id ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'}`}
+                >
+                  {t(`region.${r.id}`)}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {REGIONS.find((r) => r.id === region)!.countries.map((c) => (
+                <Chip
+                  key={c}
+                  active={filters.countries.includes(c)}
+                  disabled={tooMany && !filters.countries.includes(c)}
+                  onClick={() => set({ countries: toggle(filters.countries, c) })}
+                >
+                  {countryName(c)}
+                </Chip>
+              ))}
+            </div>
+            {tooMany && (
+              <Alert tone="blue">{t('search.maxCountries', { max: MAX_COUNTRIES })}</Alert>
+            )}
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader title={t('search.filters')} />
+          <div className="grid grid-cols-1 gap-5 p-5 md:grid-cols-2">
+            <Field label={t('search.workMode')} hint={t('search.anyIfEmpty')}>
+              <div className="flex flex-wrap gap-2">
+                {WORK_MODES.map((m) => (
+                  <Chip
+                    key={m}
+                    active={filters.workModes.includes(m)}
+                    onClick={() => set({ workModes: toggle(filters.workModes, m) })}
+                  >
+                    {t(`workMode.${m}`)}
+                  </Chip>
+                ))}
+              </div>
+            </Field>
+            <Field label={t('search.employmentType')} hint={t('search.anyIfEmpty')}>
+              <div className="flex flex-wrap gap-2">
+                {TYPES.map((m) => (
+                  <Chip
+                    key={m}
+                    active={filters.employmentTypes.includes(m)}
+                    onClick={() => set({ employmentTypes: toggle(filters.employmentTypes, m) })}
+                  >
+                    {t(`employment.${m}`)}
+                  </Chip>
+                ))}
+              </div>
+            </Field>
+            <Field label={t('search.postedWithin')}>
+              <div className="flex flex-wrap gap-2">
+                {POSTED.map((p) => (
+                  <Chip
+                    key={p}
+                    active={filters.postedWithin === p}
+                    onClick={() => set({ postedWithin: p })}
+                  >
+                    {t(`posted.${p}`)}
+                  </Chip>
+                ))}
+              </div>
+            </Field>
+            <div className="grid grid-cols-1 gap-4">
+              <Field label={t('search.include')}>
+                <TagInput
+                  value={filters.includeKeywords}
+                  onChange={(v) => set({ includeKeywords: v })}
+                  placeholder={t('search.keywordPlaceholder')}
+                />
+              </Field>
+              <Field label={t('search.exclude')}>
+                <TagInput
+                  value={filters.excludeKeywords}
+                  onChange={(v) => set({ excludeKeywords: v })}
+                  placeholder={t('search.excludePlaceholder')}
+                />
+              </Field>
+            </div>
+          </div>
+        </Card>
+
+        {error && <Alert tone="red">{error}</Alert>}
+
+        <div className="flex items-center justify-end gap-3">
+          {!canStart && !running && (
+            <span className="text-xs text-slate-500">{t('search.needTargetsAndCountries')}</span>
+          )}
+          {running ? (
+            <Button variant="danger" onClick={() => void call('search:cancel')}>
+              <X className="size-4" aria-hidden />
+              {t('search.cancel')}
+            </Button>
+          ) : (
+            <Button variant="primary" disabled={!canStart} onClick={() => void start()}>
+              <Search className="size-4" aria-hidden />
+              {t('search.start')}
+            </Button>
+          )}
+        </div>
+
+        {status.data && status.data.state !== 'idle' && <SearchProgress />}
+      </div>
+    </div>
+  )
+}
+
+export function SearchProgress() {
+  const { t } = useTranslation()
+  const go = useNav((s) => s.go)
+  const [paused, setPaused] = useState(false)
+  const status = useIpc('search:status', undefined, {
+    refetchInterval: (q) =>
+      q.state.data && ['searching', 'ranking'].includes(q.state.data.state) ? 800 : false
+  })
+  const s = status.data
+  if (!s) return null
+  return (
+    <Card>
+      <CardHeader
+        title={t(`search.state.${s.state}`)}
+        description={t('search.found', { count: s.newJobs })}
+        actions={
+          <>
+            {s.state === 'ranking' && (
+              <Button
+                size="sm"
+                onClick={() => {
+                  void call('search:pauseRanking', !paused)
+                  setPaused(!paused)
+                }}
+              >
+                {paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+                {paused ? t('search.resume') : t('search.pause')}
+              </Button>
+            )}
+            {(s.state === 'done' || s.state === 'ranking' || s.state === 'cancelled') && (
+              <Button size="sm" variant="primary" onClick={() => go('results')}>
+                {t('search.seeResults')}
+              </Button>
+            )}
+          </>
+        }
+      />
+      <div className="grid grid-cols-1 gap-2 p-5">
+        {s.sources.map((src) => (
+          <div key={src.sourceId} className="flex items-center gap-3 text-sm">
+            {src.state === 'running' || src.state === 'pending' ? (
+              <Loader2 className="size-4 animate-spin text-slate-400" aria-hidden />
+            ) : src.state === 'failed' ? (
+              <CircleAlert className="size-4 text-red-500" aria-hidden />
+            ) : (
+              <CheckCircle2 className="size-4 text-emerald-500" aria-hidden />
+            )}
+            <span className="flex-1">{src.name}</span>
+            <span className="text-xs text-slate-500">
+              {t('search.jobsCount', { count: src.found })}
+            </span>
+            {src.message && (
+              <span className="max-w-xs truncate text-xs text-slate-500" title={src.message}>
+                {src.message}
+              </span>
+            )}
+          </div>
+        ))}
+        {s.toRank > 0 && (
+          <div className="mt-3">
+            <div className="mb-1 flex justify-between text-xs text-slate-500">
+              <span>{t('search.ranking')}</span>
+              <span>
+                {s.ranked} / {s.toRank}
+              </span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <div
+                className="h-full bg-accent-600 transition-all"
+                style={{ width: `${Math.round((s.ranked / Math.max(1, s.toRank)) * 100)}%` }}
+              />
+            </div>
+          </div>
+        )}
+        {s.message && <p className="text-xs text-amber-700 dark:text-amber-300">{s.message}</p>}
+      </div>
+    </Card>
+  )
+}

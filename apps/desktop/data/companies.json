@@ -1,0 +1,352 @@
+[
+  {
+    "company": "Stripe",
+    "ats": "greenhouse",
+    "slug": "stripe",
+    "countries": ["US", "GB", "IE", "FR", "DE", "NL", "ES", "CA", "AE", "SG", "REMOTE"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "GitLab",
+    "ats": "greenhouse",
+    "slug": "gitlab",
+    "countries": ["REMOTE"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Datadog",
+    "ats": "greenhouse",
+    "slug": "datadog",
+    "countries": ["US", "FR", "IE", "NL", "ES", "GB", "DE", "CA"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Cloudflare",
+    "ats": "greenhouse",
+    "slug": "cloudflare",
+    "countries": ["US", "GB", "PT", "DE", "FR", "NL", "CA", "SG", "REMOTE"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "GetYourGuide",
+    "ats": "greenhouse",
+    "slug": "getyourguide",
+    "countries": ["DE", "CH", "NL", "ES", "IT", "FR", "GB"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "N26",
+    "ats": "greenhouse",
+    "slug": "n26",
+    "countries": ["DE", "ES", "AT", "IT"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Contentful",
+    "ats": "greenhouse",
+    "slug": "contentful",
+    "countries": ["DE", "US", "GB", "REMOTE"],
+    "sectors": ["software"]
+  },
+  {
+    "company": "HelloFresh",
+    "ats": "greenhouse",
+    "slug": "hellofresh",
+    "countries": ["DE", "NL", "GB", "US", "CA", "IT", "FR", "BE"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Airbnb",
+    "ats": "greenhouse",
+    "slug": "airbnb",
+    "countries": ["US", "IE", "FR", "GB", "DE", "IT", "ES", "CA"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Dropbox",
+    "ats": "greenhouse",
+    "slug": "dropbox",
+    "countries": ["US", "IE", "PL", "REMOTE"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Twilio",
+    "ats": "greenhouse",
+    "slug": "twilio",
+    "countries": ["US", "IE", "GB", "DE", "EE", "REMOTE"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "MongoDB",
+    "ats": "greenhouse",
+    "slug": "mongodb",
+    "countries": ["US", "IE", "GB", "ES", "FR", "DE", "IT", "CA"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Elastic",
+    "ats": "greenhouse",
+    "slug": "elastic",
+    "countries": ["REMOTE", "NL", "US", "GB", "FR", "DE", "ES", "IT"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Back Market",
+    "ats": "greenhouse",
+    "slug": "backmarket",
+    "countries": ["FR", "ES", "DE", "IT", "US"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Monzo",
+    "ats": "greenhouse",
+    "slug": "monzo",
+    "countries": ["GB", "IE", "US"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Deliveroo",
+    "ats": "greenhouse",
+    "slug": "deliveroo",
+    "countries": ["GB", "FR", "BE", "IT", "IE", "AE", "KW", "QA", "SG"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Wise",
+    "ats": "greenhouse",
+    "slug": "transferwise",
+    "countries": ["GB", "EE", "HU", "ES", "US", "SG", "BE"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Celonis",
+    "ats": "greenhouse",
+    "slug": "celonis",
+    "countries": ["DE", "NL", "ES", "US", "GB", "FR", "IT"],
+    "sectors": ["software"]
+  },
+  {
+    "company": "Mollie",
+    "ats": "greenhouse",
+    "slug": "mollie",
+    "countries": ["NL", "BE", "FR", "DE", "GB", "PT"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Doctolib",
+    "ats": "greenhouse",
+    "slug": "doctolib",
+    "countries": ["FR", "DE", "IT", "NL"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Scalapay",
+    "ats": "greenhouse",
+    "slug": "scalapay",
+    "countries": ["IT", "FR", "ES"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Typeform",
+    "ats": "greenhouse",
+    "slug": "typeform",
+    "countries": ["ES", "REMOTE"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Glovo",
+    "ats": "greenhouse",
+    "slug": "glovo",
+    "countries": ["ES", "IT", "PT", "PL", "MA", "TN", "EG"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Careem",
+    "ats": "greenhouse",
+    "slug": "careem",
+    "countries": ["AE", "SA", "QA", "JO", "PK"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Talabat",
+    "ats": "greenhouse",
+    "slug": "talabat",
+    "countries": ["AE", "KW", "QA", "BH", "OM", "JO", "EG"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Spotify",
+    "ats": "lever",
+    "slug": "spotify",
+    "countries": ["SE", "GB", "US", "DE", "FR", "NL", "ES", "IT", "CA"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Palantir",
+    "ats": "lever",
+    "slug": "palantir",
+    "countries": ["US", "GB", "DE", "FR", "CH", "DK", "AE"],
+    "sectors": ["software"]
+  },
+  {
+    "company": "Mistral AI",
+    "ats": "lever",
+    "slug": "mistral",
+    "countries": ["FR", "GB", "US", "SG"],
+    "sectors": ["software"]
+  },
+  {
+    "company": "Qonto",
+    "ats": "lever",
+    "slug": "qonto",
+    "countries": ["FR", "DE", "IT", "ES"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Alan",
+    "ats": "lever",
+    "slug": "alan",
+    "countries": ["FR", "ES", "BE", "CA"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "BlaBlaCar",
+    "ats": "lever",
+    "slug": "blablacar",
+    "countries": ["FR", "ES", "DE", "PT"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Satispay",
+    "ats": "lever",
+    "slug": "satispay",
+    "countries": ["IT", "FR", "DE", "LU"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Bolt",
+    "ats": "lever",
+    "slug": "bolt",
+    "countries": ["EE", "DE", "PL", "PT", "GB", "ZA"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "OpenAI",
+    "ats": "ashby",
+    "slug": "openai",
+    "countries": ["US", "GB", "IE", "FR", "SG", "JP"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Notion",
+    "ats": "ashby",
+    "slug": "notion",
+    "countries": ["US", "IE", "GB", "FR", "JP"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Linear",
+    "ats": "ashby",
+    "slug": "linear",
+    "countries": ["REMOTE"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Ramp",
+    "ats": "ashby",
+    "slug": "ramp",
+    "countries": ["US"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Deel",
+    "ats": "ashby",
+    "slug": "deel",
+    "countries": ["REMOTE"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Vercel",
+    "ats": "ashby",
+    "slug": "vercel",
+    "countries": ["REMOTE", "US", "DE", "GB"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Supabase",
+    "ats": "ashby",
+    "slug": "supabase",
+    "countries": ["REMOTE"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "PostHog",
+    "ats": "ashby",
+    "slug": "posthog",
+    "countries": ["REMOTE"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Lovable",
+    "ats": "ashby",
+    "slug": "lovable",
+    "countries": ["SE"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "ElevenLabs",
+    "ats": "ashby",
+    "slug": "elevenlabs",
+    "countries": ["REMOTE", "GB", "PL"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Visa",
+    "ats": "smartrecruiters",
+    "slug": "Visa",
+    "countries": ["US", "GB", "AE", "SG", "PL", "FR", "IE", "CA"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Bosch",
+    "ats": "smartrecruiters",
+    "slug": "BoschGroup",
+    "countries": ["DE", "IT", "FR", "PT", "ES", "PL", "HU", "US", "TN"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Ubisoft",
+    "ats": "smartrecruiters",
+    "slug": "Ubisoft2",
+    "countries": ["FR", "CA", "ES", "IT", "RO"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Wolt",
+    "ats": "smartrecruiters",
+    "slug": "Wolt",
+    "countries": ["FI", "DE", "SE", "DK", "GR", "PL"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Hostinger",
+    "ats": "workable",
+    "slug": "hostinger",
+    "countries": ["LT", "REMOTE"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Vinted",
+    "ats": "workable",
+    "slug": "vinted",
+    "countries": ["LT", "DE", "NL", "CZ"],
+    "sectors": ["software", "support"]
+  },
+  {
+    "company": "Bunq",
+    "ats": "recruitee",
+    "slug": "bunq",
+    "countries": ["NL", "REMOTE"],
+    "sectors": ["software", "support"]
+  }
+]

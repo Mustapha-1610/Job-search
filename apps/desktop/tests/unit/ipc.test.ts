@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { dispatch, type IpcHandlers } from '../../src/main/ipc/router'
 
-const handlers: IpcHandlers = {
+const handlers: Partial<IpcHandlers> = {
   'app:ping': ({ message }) => ({ reply: `pong: ${message}`, receivedAt: 'now' }),
-  'app:info': () => ({ name: 'Job Finder', version: '0.0.0', platform: 'test' }),
+  'app:info': () => ({ name: 'Job Finder', version: '0.0.0', platform: 'test', dataDir: '/tmp' }),
   'db:health': () => {
     throw new Error('database closed')
   }

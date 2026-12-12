@@ -16,7 +16,7 @@ export type IpcHandlers = {
  * imports so it can be unit tested in plain Node.
  */
 export async function dispatch(
-  handlers: IpcHandlers,
+  handlers: Partial<IpcHandlers>,
   channel: unknown,
   payload: unknown
 ): Promise<IpcResult<IpcChannel>> {
@@ -27,8 +27,9 @@ export async function dispatch(
   if (!parsed.success) {
     return { ok: false, error: `Invalid request for ${channel}: ${parsed.error.message}` }
   }
+  const handler = handlers[channel] as ((req: unknown) => unknown) | undefined
+  if (!handler) return { ok: false, error: `No handler for ${channel}` }
   try {
-    const handler = handlers[channel] as (req: unknown) => unknown
     const data = (await handler(parsed.data)) as IpcResponse<typeof channel>
     return { ok: true, data } as IpcResult<IpcChannel>
   } catch (err) {

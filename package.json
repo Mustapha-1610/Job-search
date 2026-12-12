@@ -12,7 +12,8 @@
     "test": "npm run test -w apps/desktop",
     "test:e2e": "npm run test:e2e -w apps/desktop",
     "dist": "npm run dist -w apps/desktop",
-    "format:check": "npm run format:check -w apps/desktop"
+    "format:check": "npm run format:check -w apps/desktop",
+    "test:live": "npm run test:live -w apps/desktop"
   },
   "engines": {
     "node": ">=22.12"

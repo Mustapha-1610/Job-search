@@ -13,6 +13,7 @@ export function stripHtml(html: string): string {
     .replace(/<(br|\/p|\/li|\/h\d|\/div)\s*\/?>/gi, '\n')
     .replace(/<li[^>]*>/gi, '• ')
     .replace(/<[^>]+>/g, '')
+    .replace(/<[a-z/][^>]*$/i, '') // a tag cut off at the end of a truncated feed
     .replace(/&amp;/g, '&')
     .replace(/[ \t]+/g, ' ')
     .replace(/\n\s*\n\s*\n+/g, '\n\n')

@@ -29,3 +29,12 @@ body {
 .scroll-thin {
   scrollbar-width: thin;
 }
+
+/* Custom title bar: the bar is draggable, its controls are not. */
+.drag {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}

@@ -40,6 +40,8 @@ export interface HandlerContext {
   saveFileDialog: (defaultName: string) => Promise<string | null>
   openExternal: (url: string) => void
   openPath: (path: string) => Promise<void>
+  /** Colour of the native window buttons drawn over the app's title bar (Windows/Linux). */
+  setTitleBarColors?: (symbolColor: string) => void
   htmlToPdf: (html: string) => Promise<Buffer>
   fetchText: (url: string) => Promise<string>
 }
@@ -87,6 +89,10 @@ export function createHandlers(ctx: HandlerContext): IpcHandlers {
     'app:openPath': async (path) => {
       if (!path.startsWith(ctx.dataDir)) return false
       await ctx.openPath(path)
+      return true
+    },
+    'app:titleBar': ({ symbolColor }) => {
+      ctx.setTitleBarColors?.(symbolColor)
       return true
     },
     'db:health': () => databaseHealth(ctx.db),

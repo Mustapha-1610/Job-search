@@ -56,6 +56,9 @@ export const contract = {
   ),
   'app:openExternal': channel<boolean>()(z.string().url()),
   'app:openPath': channel<boolean>()(z.string().min(1)),
+  'app:titleBar': channel<boolean>()(
+    z.object({ symbolColor: z.string().regex(/^#[0-9a-f]{6}$/i) })
+  ),
   'db:health': channel<{ ok: boolean; tables: string[]; appliedMigrations: number }>()(
     z.undefined()
   ),

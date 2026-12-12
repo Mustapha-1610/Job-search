@@ -46,6 +46,9 @@ function serveAtsFixtures(dir: string): void {
   })
 }
 
+/** Height of the app's own title bar; must match the renderer's TitleBar (h-10). */
+const TITLE_BAR_HEIGHT = 40
+
 function createWindow(): BrowserWindow {
   const win = new BrowserWindow({
     width: 1360,
@@ -55,6 +58,12 @@ function createWindow(): BrowserWindow {
     show: false,
     title: 'Job Finder',
     backgroundColor: '#f8fafc',
+    // The app draws its own title bar so it blends with the UI. Windows/Linux keep
+    // native window buttons as an overlay; macOS keeps its traffic lights.
+    titleBarStyle: 'hidden',
+    ...(process.platform === 'darwin'
+      ? { trafficLightPosition: { x: 14, y: 13 } }
+      : { titleBarOverlay: { color: '#00000000', symbolColor: '#475569', height: TITLE_BAR_HEIGHT } }),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -165,6 +174,10 @@ app.whenReady().then(() => {
       openExternal: (url) => void shell.openExternal(url),
       openPath: async (path) => {
         await shell.openPath(path)
+      },
+      setTitleBarColors: (symbolColor) => {
+        if (process.platform === 'darwin' || !mainWindow) return
+        mainWindow.setTitleBarOverlay({ color: '#00000000', symbolColor, height: TITLE_BAR_HEIGHT })
       },
       htmlToPdf,
       fetchText: (url) => fetchCtx.fetchText(url, { headers: { accept: 'text/html,*/*' } })

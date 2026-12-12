@@ -22,6 +22,7 @@ test.describe.configure({ mode: 'serial' })
 let app: ElectronApplication
 let page: Page
 let dir: string
+let closed = false
 
 const launch = (): Promise<ElectronApplication> =>
   electron.launch({
@@ -88,7 +89,7 @@ test.beforeAll(async () => {
 })
 
 test.afterAll(async () => {
-  await app?.close()
+  if (!closed) await app?.close()
   rmSync(dir, { recursive: true, force: true })
 })
 
@@ -145,6 +146,9 @@ test('an API key is never stored in plain text', async () => {
   // rather than fall back to plain text; either way the key must not be on disk.
   if (saved.ok) expect((await ipc('ai:hasKey', 'openai')).data).toBe(true)
   else expect(JSON.stringify(saved)).toMatch(/[Ss]ecure storage/)
+  // Quit first: everything is flushed to disk, and Windows releases its file locks.
+  await app.close()
+  closed = true
   const files: string[] = []
   const walk = (d: string): void => {
     for (const f of readdirSync(d)) {

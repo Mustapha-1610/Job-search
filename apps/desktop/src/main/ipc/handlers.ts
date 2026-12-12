@@ -6,8 +6,9 @@ import type { AppDatabase } from '../db/client'
 import { databaseHealth } from '../db/client'
 import type { Repo } from '../db/repo'
 import { PROVIDER_PRESETS } from '../ai/presets'
-import { discoverLocalServers, hardwareHint, listModelsAt } from '../ai/discovery'
-import type { LlmClient } from '../ai/client'
+import { discoverLocalServers, hardwareHint, listModelsAt, probeModels } from '../ai/discovery'
+import { resolveBaseUrl, type LlmClient } from '../ai/client'
+import { getPreset } from '../ai/presets'
 import { parseCvText, reviewCv, smokeTest } from '../ai/tasks'
 import { importCv } from '../cv/import'
 import { applyLatexEdits, parseLatexCv } from '../cv/latex'
@@ -129,6 +130,24 @@ export function createHandlers(ctx: HandlerContext): IpcHandlers {
       return repo.saveSettings({ ai: ai as AppSettings['ai'] })
     },
     'ai:test': async () => {
+      const ai = repo.getSettings().ai
+      if (ai && getPreset(ai.provider).sdk === 'openai-compatible') {
+        // Check the server and the model first, so the error says what to fix.
+        const url = resolveBaseUrl(ai)
+        const models = await probeModels(url)
+        if (models === null)
+          return { ok: false, ms: 0, reply: '', code: 'unreachable', detail: url }
+        const base = (m: string): string => m.replace(/:latest$/, '').toLowerCase()
+        if (models.length > 0 && !models.some((m) => base(m) === base(ai.model))) {
+          return {
+            ok: false,
+            ms: 0,
+            reply: '',
+            code: 'modelMissing',
+            detail: models.slice(0, 12).join(', ')
+          }
+        }
+      }
       try {
         return await smokeTest(requireLlm())
       } catch (err) {

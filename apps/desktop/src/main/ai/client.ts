@@ -25,9 +25,28 @@ export interface LlmClient {
   complete(opts: CompleteOptions): Promise<string>
 }
 
+/**
+ * Cleans a server address. On Windows, Node resolves "localhost" to the IPv6
+ * address ::1 first, while Ollama and LM Studio listen on 127.0.0.1 only, which
+ * shows up as "Cannot connect to API". Local servers also need the /v1 path.
+ */
+export function normalizeBaseUrl(url: string, local: boolean): string {
+  let u = url.trim().replace(/\/+$/, '')
+  if (!u) return u
+  if (!/^https?:\/\//i.test(u)) u = `http://${u}`
+  u = u.replace(/^(https?:\/\/)(localhost|\[::1\]|0\.0\.0\.0)(?=[:/]|$)/i, '$1127.0.0.1')
+  if (local && !/\/v\d+(\/|$)/.test(new URL(u).pathname)) u = `${u}/v1`
+  return u
+}
+
+export function resolveBaseUrl(settings: AiSettings): string {
+  const preset = getPreset(settings.provider)
+  return normalizeBaseUrl(settings.baseUrl || preset.defaultBaseUrl, preset.kind === 'local')
+}
+
 export function getModel(settings: AiSettings, apiKey: string | null): LanguageModel {
   const preset = getPreset(settings.provider)
-  const baseURL = settings.baseUrl || preset.defaultBaseUrl || undefined
+  const baseURL = resolveBaseUrl(settings) || undefined
   const key = apiKey ?? undefined
   switch (preset.sdk) {
     case 'openai':

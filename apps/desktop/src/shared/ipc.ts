@@ -84,7 +84,14 @@ export const contract = {
       apiKey: z.string().max(400).nullable()
     })
   ),
-  'ai:test': channel<{ ok: boolean; ms: number; reply: string; error?: string }>()(z.undefined()),
+  'ai:test': channel<{
+    ok: boolean
+    ms: number
+    reply: string
+    error?: string
+    code?: 'unreachable' | 'modelMissing'
+    detail?: string
+  }>()(z.undefined()),
 
   'cv:list': channel<Cv[]>()(z.undefined()),
   'cv:importFile': channel<Cv | null>()(z.object({ label: z.string().max(80) })),

@@ -449,7 +449,9 @@
     "discover": "Chercher des serveurs locaux",
     "noneFound": "Aucun serveur local trouvé. Lancez Ollama ou LM Studio et réessayez.",
     "testOk": "Connecté. Réponse en {{ms}} ms.",
-    "testFail": "Échec de connexion : {{error}}"
+    "testFail": "Échec de connexion : {{error}}",
+    "unreachable": "Impossible de joindre le serveur du modèle à {{url}}. Lancez Ollama (ou le serveur de LM Studio) puis réessayez. Ollama utilise le port 11434, LM Studio le 1234.",
+    "modelMissing": "Le serveur répond mais n'a pas de modèle nommé « {{model}} ». Choisissez parmi : {{list}}"
   },
   "settings": {
     "title": "Paramètres",

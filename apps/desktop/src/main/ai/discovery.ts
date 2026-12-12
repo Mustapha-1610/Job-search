@@ -1,4 +1,5 @@
 import os from 'node:os'
+import { normalizeBaseUrl } from './client'
 import { PROVIDER_PRESETS } from './presets'
 
 export interface LocalServer {
@@ -33,7 +34,12 @@ export async function discoverLocalServers(): Promise<LocalServer[]> {
 }
 
 export async function listModelsAt(baseUrl: string): Promise<string[]> {
-  return (await listModels(baseUrl, 4000)) ?? []
+  return (await listModels(normalizeBaseUrl(baseUrl, true), 4000)) ?? []
+}
+
+/** Null when the server does not answer at all. */
+export async function probeModels(baseUrl: string): Promise<string[] | null> {
+  return listModels(baseUrl, 4000)
 }
 
 export interface HardwareHint {

@@ -31,7 +31,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     name: 'Ollama',
     kind: 'local',
     sdk: 'openai-compatible',
-    defaultBaseUrl: 'http://localhost:11434/v1',
+    defaultBaseUrl: 'http://127.0.0.1:11434/v1',
     needsKey: false,
     suggestedModels: ['gemma4:26b', 'gemma4:12b', 'gemma4:e4b']
   },
@@ -40,7 +40,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     name: 'LM Studio',
     kind: 'local',
     sdk: 'openai-compatible',
-    defaultBaseUrl: 'http://localhost:1234/v1',
+    defaultBaseUrl: 'http://127.0.0.1:1234/v1',
     needsKey: false,
     suggestedModels: ['google/gemma-4-26b-a4b']
   },
@@ -49,7 +49,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     name: 'llama.cpp server',
     kind: 'local',
     sdk: 'openai-compatible',
-    defaultBaseUrl: 'http://localhost:8080/v1',
+    defaultBaseUrl: 'http://127.0.0.1:8080/v1',
     needsKey: false,
     suggestedModels: ['default']
   },

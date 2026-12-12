@@ -61,3 +61,14 @@ describe('feed dates', () => {
     expect(isoDate(null)).toBeNull()
   })
 })
+
+describe('model server address', () => {
+  it('fixes localhost and the missing /v1 path', async () => {
+    const { normalizeBaseUrl } = await import('../../src/main/ai/client')
+    expect(normalizeBaseUrl('http://localhost:11434', true)).toBe('http://127.0.0.1:11434/v1')
+    expect(normalizeBaseUrl('localhost:1234/v1/', true)).toBe('http://127.0.0.1:1234/v1')
+    expect(normalizeBaseUrl('https://openrouter.ai/api/v1', false)).toBe(
+      'https://openrouter.ai/api/v1'
+    )
+  })
+})

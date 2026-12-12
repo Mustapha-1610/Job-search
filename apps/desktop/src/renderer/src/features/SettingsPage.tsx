@@ -14,6 +14,7 @@ import {
   Select,
   Switch
 } from '../components/ui'
+import type { IpcResponse } from '@shared/ipc'
 import { call, useIpc } from '../lib/api'
 
 /** Language names are shown in their own language, so they are not translated. */
@@ -154,12 +155,7 @@ export function ModelSettings({ onDone }: { onDone?: () => void }) {
     { provider: string; baseUrl: string; models: string[] }[] | null
   >(null)
   const [busy, setBusy] = useState('')
-  const [test, setTest] = useState<{
-    ok: boolean
-    ms: number
-    reply: string
-    error?: string
-  } | null>(null)
+  const [test, setTest] = useState<IpcResponse<'ai:test'> | null>(null)
   const [error, setError] = useState('')
   const first = presets.data?.[0]
   const ai: AiSettings | null =
@@ -391,7 +387,13 @@ export function ModelSettings({ onDone }: { onDone?: () => void }) {
               </span>
             </Alert>
           ) : (
-            <Alert tone="red">{t('model.testFail', { error: test.error ?? test.reply })}</Alert>
+            <Alert tone="red">
+              {test.code === 'unreachable'
+                ? t('model.unreachable', { url: test.detail })
+                : test.code === 'modelMissing'
+                  ? t('model.modelMissing', { model: ai.model, list: test.detail })
+                  : t('model.testFail', { error: test.error ?? test.reply })}
+            </Alert>
           ))}
         {error && <Alert tone="red">{error}</Alert>}
       </div>

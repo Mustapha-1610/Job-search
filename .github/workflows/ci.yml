@@ -27,6 +27,11 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
+      - name: LaTeX CVs compile with Tectonic, offline after first run
+        working-directory: apps/desktop
+        env:
+          JF_TECTONIC: "1"
+        run: npx vitest run -c vitest.live.config.mts tests/live/tectonic.live.test.ts
 
   e2e:
     name: App launch (${{ matrix.os }})

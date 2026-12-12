@@ -1,3 +1,4 @@
+import { guessCountry } from '@shared/countries'
 import type { CanWork, Job, Profile } from '@shared/types'
 
 export interface Eligibility {
@@ -12,11 +13,49 @@ export function canWorkIn(profile: Profile, country: string): CanWork {
   )
 }
 
+const RESIDENCY_PATTERNS: [RegExp, string][] = [
+  [/\b(us|u\.s\.|usa|united states)[\s-]*(only|based)\b/i, 'US'],
+  [
+    /\b(must|need to|required to) (be )?(reside|live|be (located|based)) in the (us|u\.s\.|usa|united states)\b/i,
+    'US'
+  ],
+  [/\b(legally )?authori[sz]ed to work in the (us|u\.s\.|united states)\b/i, 'US'],
+  [/\bwithin the (us|u\.s\.|usa|united states)\b/i, 'US'],
+  [/\b(canada)[\s-]*(only|based)\b/i, 'CA'],
+  [/\b(uk|united kingdom)[\s-]*(only|based)\b/i, 'GB'],
+  [/\b(must|need to) (be )?(reside|live|be (located|based)) in canada\b/i, 'CA'],
+  [/\b(must|need to) (be )?(reside|live|be (located|based)) in the (uk|united kingdom)\b/i, 'GB']
+]
+
+/**
+ * For a remote job, the country the worker must live in, when the ad says so:
+ * a location like "Remote - US" / "Remote, Canada", or text like "US only".
+ * Returns null when the job is open to people abroad or nothing is said.
+ */
+export function remoteResidency(
+  job: Pick<Job, 'country' | 'workMode' | 'city' | 'description'>
+): string | null {
+  if (job.workMode !== 'remote') return null
+  const city = job.city ?? ''
+  if (/remote|anywhere/i.test(city) && !/worldwide|anywhere in the world|global/i.test(city)) {
+    const c = guessCountry(city.replace(/remote|anywhere/gi, ' '))
+    if (c) return c
+  }
+  const text = `${city} ${(job.description ?? '').slice(0, 4000)}`
+  for (const [re, code] of RESIDENCY_PATTERNS) if (re.test(text)) return code
+  return null
+}
+
 /** Decides whether the user can legally take a job, from their work rights per country. */
 export function checkEligibility(
   profile: Profile,
-  job: Pick<Job, 'country' | 'workMode' | 'employmentType'>
+  job: Pick<Job, 'country' | 'workMode' | 'employmentType'> &
+    Partial<Pick<Job, 'city' | 'description'>>
 ): Eligibility {
+  const residency = remoteResidency({ city: '', description: '', ...job })
+  if (residency && residency !== profile.country && canWorkIn(profile, residency) !== 'full') {
+    return { eligible: false, noteKey: 'elig.remoteResidency' }
+  }
   if (job.country === 'REMOTE' || job.country === '') {
     return job.workMode === 'remote'
       ? { eligible: true, noteKey: '' }

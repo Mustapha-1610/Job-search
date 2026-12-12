@@ -260,10 +260,20 @@ function ProfileForm() {
               ))}
             </Select>
           </Field>
+          {p.workAuthorizations.length > 0 && (
+            <div
+              className="flex gap-2 text-xs font-medium text-slate-500 dark:text-slate-400"
+              aria-hidden
+            >
+              <span className="w-56">{t('profile.rightsCountry')}</span>
+              <span className="w-64">{t('profile.rightsRule')}</span>
+            </div>
+          )}
           {p.workAuthorizations.map((w, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
               <Select
                 className="w-56"
+                aria-label={t('profile.rightsCountry')}
                 value={w.country}
                 onChange={(e) =>
                   set(
@@ -286,6 +296,7 @@ function ProfileForm() {
               </Select>
               <Select
                 className="w-64"
+                aria-label={`${t('profile.rightsRule')}: ${countryName(w.country)}`}
                 value={w.canWork}
                 onChange={(e) =>
                   set(
@@ -309,6 +320,7 @@ function ProfileForm() {
                   min={1}
                   max={60}
                   placeholder={t('profile.hoursCap')}
+                  aria-label={t('profile.hoursCap')}
                   value={w.hoursCap ?? ''}
                   onChange={(e) =>
                     set(

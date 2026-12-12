@@ -174,7 +174,8 @@
     "checkInternship": "Check that this is an internship.",
     "remoteOrInternship": "For this country you can take remote jobs or internships only.",
     "checkRemoteOrInternship": "Check that this job is remote or an internship.",
-    "noteKey": ""
+    "noteKey": "",
+    "remoteResidency": "Remote, but only for people who live in that country."
   },
   "apply": {
     "queued_one": "{{count}} application is being prepared.",
@@ -357,7 +358,9 @@
     "defaultCanWork": "All other countries",
     "addCountry": "Add a country",
     "hoursCap": "Max hours/week",
-    "save": "Save profile"
+    "save": "Save profile",
+    "rightsCountry": "Country",
+    "rightsRule": "What you can take there"
   },
   "canWork": {
     "full": "Any job",

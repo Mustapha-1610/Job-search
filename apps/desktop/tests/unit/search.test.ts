@@ -6,6 +6,7 @@ import type { NormalizedJob, SourceConnector } from '../../src/main/connectors/t
 import { openDatabase } from '../../src/main/db/client'
 import { Repo } from '../../src/main/db/repo'
 import { checkEligibility } from '../../src/main/search/eligibility'
+import { plausibleForTarget } from '../../src/main/search/keywords'
 import { SearchService } from '../../src/main/search/service'
 
 const migrationsFolder = join(__dirname, '../../drizzle')
@@ -181,6 +182,79 @@ describe('search', () => {
   })
 })
 
+describe('pre-filter before the model', () => {
+  const swe = { id: 1, label: 'Software engineer', keywords: [], excludeKeywords: [], cvId: null }
+  const sup = { id: 2, label: 'Customer support', keywords: [], excludeKeywords: [], cvId: null }
+  it('keeps related titles in several languages', () => {
+    for (const title of [
+      'Fullstack Developer',
+      'Senior Backend Engineer (Go)',
+      'Développeur React H/F',
+      'Sviluppatore Java',
+      'Softwareentwickler (m/w/d)',
+      'iOS Engineer'
+    ])
+      expect(plausibleForTarget(swe, title), title).toBe(true)
+    for (const title of [
+      'Customer Success Manager',
+      'Kundenservice Mitarbeiter',
+      'Conseiller clientèle',
+      'Help Desk Analyst'
+    ])
+      expect(plausibleForTarget(sup, title), title).toBe(true)
+  })
+  it('drops clearly unrelated titles', () => {
+    for (const title of ['Heating Engineer', 'Antenniste', 'Product Manager', 'Elektroniker'])
+      expect(plausibleForTarget(swe, title), title).toBe(false)
+    expect(plausibleForTarget(sup, 'Mechanical Engineer')).toBe(false)
+  })
+  it('keeps every job for a target it knows nothing about', () => {
+    expect(plausibleForTarget({ ...swe, label: 'Pastry chef' }, 'Heating Engineer')).toBe(true)
+  })
+  it('does not send unrelated jobs to the model', async () => {
+    const prompts: string[] = []
+    const llm: LlmClient = {
+      label: 'fake',
+      tier: 'small',
+      complete: async ({ prompt }) => {
+        prompts.push(prompt)
+        return '{"score": 70, "fit": "ok", "gaps": "", "redFlags": "", "salary": "", "adLanguage": "en"}'
+      }
+    }
+    const repo = new Repo(openDatabase({ filename: ':memory:', migrationsFolder }))
+    const t = repo.saveTarget({
+      label: 'Software engineer',
+      keywords: [],
+      excludeKeywords: [],
+      cvId: null
+    })
+    const jobs = [
+      job({ sourceJobId: '1', title: 'Fullstack Developer', description: 'TypeScript' }),
+      job({ sourceJobId: '2', title: 'Heating Engineer', description: 'Boilers' })
+    ]
+    const service = new SearchService({
+      repo,
+      connectors: () => [connector('a', jobs)],
+      llm: () => llm
+    })
+    const filters: SearchFilters = {
+      targetIds: [t.id],
+      countries: ['IT'],
+      workModes: [],
+      employmentTypes: [],
+      postedWithin: 'any',
+      includeKeywords: [],
+      excludeKeywords: []
+    }
+    const run = repo.createRun(filters)
+    await service.run(run, filters, new AbortController().signal)
+    expect(prompts.length).toBe(1)
+    expect(prompts[0]).toContain('Fullstack Developer')
+    const results = repo.resultsForRun(run, 'rank-v1')
+    expect(results.find((r) => r.title === 'Heating Engineer')?.best).toBeTruthy()
+  })
+})
+
 describe('work rights', () => {
   const profile: Profile = {
     ...EMPTY_PROFILE,
@@ -220,5 +294,23 @@ describe('work rights', () => {
       checkEligibility(profile, { country: 'US', workMode: 'remote', employmentType: 'full_time' })
         .eligible
     ).toBe(true)
+  })
+
+  it('marks remote jobs that are only for residents of another country', () => {
+    const remote = (city: string, description = '') =>
+      checkEligibility(
+        { ...profile, country: 'IT' },
+        { country: 'US', workMode: 'remote', employmentType: 'full_time', city, description }
+      )
+    expect(remote('Remote, US').noteKey).toBe('elig.remoteResidency')
+    expect(remote('Remote - Canada').eligible).toBe(false)
+    expect(remote('Remote', 'Candidates must reside in the United States.').eligible).toBe(false)
+    expect(remote('Remote', 'This role is US-only.').eligible).toBe(false)
+    expect(remote('Remote, Worldwide').eligible).toBe(true)
+    expect(remote('Remote', 'Work from anywhere in Europe.').eligible).toBe(true)
+    // He lives in Italy, so an Italy-only remote job is fine.
+    expect(remote('Remote, Italy').noteKey).not.toBe('elig.remoteResidency')
+    // Full work rights in Tunisia.
+    expect(remote('Remote - Tunisia').eligible).toBe(true)
   })
 })

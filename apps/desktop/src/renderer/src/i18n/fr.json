@@ -174,7 +174,8 @@
     "checkInternship": "Vérifiez qu'il s'agit bien d'un stage.",
     "remoteOrInternship": "Pour ce pays, seulement télétravail ou stage.",
     "checkRemoteOrInternship": "Vérifiez que ce poste est en télétravail ou un stage.",
-    "noteKey": ""
+    "noteKey": "",
+    "remoteResidency": "Télétravail, mais réservé aux personnes qui vivent dans ce pays."
   },
   "apply": {
     "queued_one": "{{count}} candidature en préparation.",
@@ -357,7 +358,9 @@
     "defaultCanWork": "Tous les autres pays",
     "addCountry": "Ajouter un pays",
     "hoursCap": "Heures max/semaine",
-    "save": "Enregistrer le profil"
+    "save": "Enregistrer le profil",
+    "rightsCountry": "Pays",
+    "rightsRule": "Ce que vous pouvez accepter"
   },
   "canWork": {
     "full": "Tout poste",

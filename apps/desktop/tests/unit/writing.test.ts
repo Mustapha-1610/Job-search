@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { autoFix, lintText } from '../../src/main/writing/humanizer'
-import { checkFacts } from '../../src/main/writing/factGuard'
+import { checkFacts, novelWords } from '../../src/main/writing/factGuard'
 
 describe('humanizer linter', () => {
   it('flags stock AI words, contrasts, dashes and exclamation marks', () => {
@@ -49,6 +49,33 @@ describe('fact guard', () => {
     expect(v).toContainEqual({ kind: 'number', value: '60%' })
     expect(v).toContainEqual({ kind: 'term', value: 'kubernetes' })
     expect(v.find((x) => x.value === '150')).toBeUndefined()
+  })
+
+  it('flags AI claims only when the CV has none, and not French or Italian "ai"', () => {
+    expect(checkFacts('Shipped features using AI-assisted development.', [cv])).toContainEqual({
+      kind: 'term',
+      value: 'AI'
+    })
+    expect(checkFacts("J'ai réduit le temps de réponse de 40%.", [cv])).toEqual([])
+    expect(checkFacts('Ho risposto ai clienti con Zendesk.', [cv])).toEqual([])
+    expect(checkFacts('Built an AI chatbot.', [`${cv} Chatbot built with Gemini.`])).toEqual([])
+  })
+
+  it('finds soft claims a CV rewrite adds', () => {
+    const base =
+      'Optimized PostgreSQL queries, cutting API response times by 40% across 15 endpoints.'
+    expect(
+      novelWords(
+        'Optimized PostgreSQL queries and cut API response times by 40% on 15 endpoints.',
+        [base]
+      )
+    ).toEqual([])
+    expect(
+      novelWords(
+        'Mentored junior engineers on observability while optimizing PostgreSQL queries.',
+        [base]
+      ).length
+    ).toBeGreaterThan(2)
   })
 })
 

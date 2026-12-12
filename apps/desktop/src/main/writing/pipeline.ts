@@ -18,7 +18,7 @@ import {
 } from '../ai/tasks'
 import { applyLatexEdits, contentToText, parseLatexCv, type CvEdit } from '../cv/latex'
 import { canWorkIn } from '../search/eligibility'
-import { checkFacts } from './factGuard'
+import { checkFacts, novelWords } from './factGuard'
 import { autoFix, lintText } from './humanizer'
 
 export const SUPPORTED_LETTER_LANGS = ['en', 'fr', 'it']
@@ -134,6 +134,12 @@ export async function prepareApplication(
     const violations = checkFacts(text, sources)
     if (violations.length > 0) {
       lintHints.push(`Skipped a CV edit that added ${violations.map((v) => v.value).join(', ')}`)
+      continue
+    }
+    // Soft claims: a rewrite may reword, but not bring in several ideas the CV never mentions.
+    const novel = novelWords(text, sources)
+    if (novel.length > 2) {
+      lintHints.push(`Skipped a CV edit with words not in the CV: ${novel.join(', ')}`)
       continue
     }
     for (const f of lintText(text, cv.language)) lintHints.push(`CV: ${f.message}`)

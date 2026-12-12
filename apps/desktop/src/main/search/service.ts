@@ -9,7 +9,7 @@ import { boardFromUrl } from '../connectors/ats'
 import { createContext } from '../connectors/registry'
 import type { CompanyBoard, NormalizedJob, SearchQuery, SourceConnector } from '../connectors/types'
 import { checkEligibility } from './eligibility'
-import { heuristicScore, matchesTarget, targetKeywords } from './keywords'
+import { heuristicScore, matchesTarget, plausibleForTarget, targetKeywords } from './keywords'
 
 const DAYS: Record<SearchFilters['postedWithin'], number | null> = {
   '1d': 1,
@@ -189,14 +189,22 @@ export class SearchService {
     const settings = repo.getSettings()
     const llm = this.deps.llm()
     const jobs = repo.jobsForRun(runId)
-    const version = llm ? RANK_PROMPT_VERSION : KEYWORD_SCORE_VERSION
-    const work: { jobId: number; target: JobTarget }[] = []
+    // The model only sees jobs the user can take whose title plausibly fits the
+    // target; the rest get a keyword score (seconds per job saved on local models).
+    const work: { jobId: number; target: JobTarget; useModel: boolean }[] = []
     for (const job of jobs) {
+      const eligible = checkEligibility(profile, job).eligible
       for (const t of targets) {
         if (!matchesTarget(t, job.title, job.description) && targets.length > 1) continue
-        if (!repo.hasScore(job.id, t.id, version)) work.push({ jobId: job.id, target: t })
+        const useModel = !!llm && eligible && plausibleForTarget(t, job.title)
+        const version = useModel ? RANK_PROMPT_VERSION : KEYWORD_SCORE_VERSION
+        if (repo.hasScore(job.id, t.id, version)) continue
+        if (!useModel && llm && repo.hasScore(job.id, t.id, RANK_PROMPT_VERSION)) continue
+        work.push({ jobId: job.id, target: t, useModel })
       }
     }
+    // Keyword scores are instant, so do them first; then the model works through the rest.
+    work.sort((a, b) => Number(a.useModel) - Number(b.useModel))
     this.status.toRank = work.length
     const cvs = new Map(repo.listCvs().map((c) => [c.id, c]))
     const withDetails = new Map(
@@ -211,7 +219,7 @@ export class SearchService {
       if (signal.aborted) return
       const job = jobs.find((j) => j.id === item.jobId)!
       const source = withDetails.get(job.sourceId)
-      if (llm && source && !detailed.has(job.id) && job.description.length < 400) {
+      if (item.useModel && source && !detailed.has(job.id) && job.description.length < 400) {
         // Short summaries rank badly; fetch the full ad once before the model reads it.
         detailed.add(job.id)
         try {
@@ -233,7 +241,7 @@ export class SearchService {
         eligibilityNote: elig.noteKey
       }
       try {
-        if (llm) {
+        if (item.useModel && llm) {
           const r = await rankJob(llm, {
             job,
             targetLabel: item.target.label,

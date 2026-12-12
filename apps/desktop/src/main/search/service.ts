@@ -242,7 +242,7 @@ export class SearchService {
               salaryText: job.salaryText,
               adLanguage: ''
             },
-            RANK_PROMPT_VERSION,
+            KEYWORD_SCORE_VERSION,
             'keywords'
           )
         }

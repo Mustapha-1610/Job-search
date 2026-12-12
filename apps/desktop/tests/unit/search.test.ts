@@ -1,0 +1,198 @@
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { EMPTY_PROFILE, type Profile, type SearchFilters } from '@shared/types'
+import type { LlmClient } from '../../src/main/ai/client'
+import type { NormalizedJob, SourceConnector } from '../../src/main/connectors/types'
+import { openDatabase } from '../../src/main/db/client'
+import { Repo } from '../../src/main/db/repo'
+import { checkEligibility } from '../../src/main/search/eligibility'
+import { SearchService } from '../../src/main/search/service'
+
+const migrationsFolder = join(__dirname, '../../drizzle')
+
+const job = (over: Partial<NormalizedJob>): NormalizedJob => ({
+  sourceId: 'a',
+  sourceJobId: '1',
+  url: 'https://example.com/1',
+  applyUrl: '',
+  company: 'Acme',
+  title: 'Customer Support Agent',
+  country: 'IT',
+  city: 'Milan',
+  workMode: 'remote',
+  employmentType: 'full_time',
+  postedAt: null,
+  salaryText: '',
+  description: 'Customer support in English and Italian.',
+  atsType: 'unknown',
+  applyMode: 'manual',
+  ...over
+})
+
+const connector = (id: string, jobs: NormalizedJob[], delayMs = 0): SourceConnector => ({
+  id,
+  name: id,
+  homepage: '',
+  kind: 'remote_feed',
+  regions: 'global',
+  applyMode: 'manual',
+  credit: id,
+  covers: () => true,
+  async *search(_q, ctx) {
+    for (const j of jobs) {
+      if (delayMs) await new Promise((r) => setTimeout(r, delayMs))
+      if (ctx.signal.aborted) return
+      yield j
+    }
+  }
+})
+
+function setup(connectors: SourceConnector[], llm: LlmClient | null = null) {
+  const repo = new Repo(openDatabase({ filename: ':memory:', migrationsFolder }))
+  const a = repo.saveTarget({
+    label: 'Customer support',
+    keywords: ['support'],
+    excludeKeywords: [],
+    cvId: null
+  })
+  const b = repo.saveTarget({
+    label: 'Software engineer',
+    keywords: ['developer'],
+    excludeKeywords: [],
+    cvId: null
+  })
+  const service = new SearchService({ repo, connectors: () => connectors, llm: () => llm })
+  const filters: SearchFilters = {
+    targetIds: [a.id, b.id],
+    countries: ['IT', 'FR', 'BE'],
+    workModes: [],
+    employmentTypes: [],
+    postedWithin: 'any',
+    includeKeywords: [],
+    excludeKeywords: []
+  }
+  return { repo, service, filters }
+}
+
+describe('search', () => {
+  it('stores the same job from two sources once', async () => {
+    const { repo, service, filters } = setup([
+      connector('a', [
+        job({}),
+        job({ sourceJobId: '2', title: 'Junior Developer', description: 'React developer' })
+      ]),
+      connector('b', [job({ sourceId: 'b', sourceJobId: 'x9', url: 'https://other.example/x9' })])
+    ])
+    const runId = repo.createRun(filters)
+    const status = await service.run(runId, filters, new AbortController().signal)
+    expect(status.state).toBe('done')
+    expect(status.newJobs).toBe(2)
+    expect(repo.jobsForRun(runId)).toHaveLength(2)
+  })
+
+  it('blocks an 11th country', () => {
+    const { service, filters } = setup([])
+    const countries = ['IT', 'FR', 'BE', 'DE', 'ES', 'PT', 'NL', 'AT', 'IE', 'LU', 'SE']
+    expect(() => service.start({ ...filters, countries })).toThrow(/at most 10/)
+  })
+
+  it('can be cancelled mid-run', async () => {
+    const many = Array.from({ length: 50 }, (_, i) =>
+      job({ sourceJobId: String(i), title: `Support ${i}`, url: `https://e.x/${i}` })
+    )
+    const { repo, service, filters } = setup([connector('slow', many, 20)])
+    const controller = new AbortController()
+    const runId = repo.createRun(filters)
+    setTimeout(() => controller.abort(), 100)
+    const status = await service.run(runId, filters, controller.signal)
+    expect(status.state).toBe('cancelled')
+    expect(repo.jobsForRun(runId).length).toBeLessThan(50)
+  })
+
+  it('ranks each job once per target and prompt version', async () => {
+    let calls = 0
+    const llm: LlmClient = {
+      label: 'fake',
+      tier: 'small',
+      complete: async () => {
+        calls++
+        return '{"score": 77, "fit": "ok", "gaps": "", "redFlags": "", "salary": "", "adLanguage": "en"}'
+      }
+    }
+    const { repo, service, filters } = setup([connector('a', [job({})])], llm)
+    const first = repo.createRun(filters)
+    await service.run(first, filters, new AbortController().signal)
+    const afterFirst = calls
+    expect(afterFirst).toBeGreaterThan(0)
+    const second = repo.createRun(filters)
+    await service.run(second, filters, new AbortController().signal)
+    expect(calls).toBe(afterFirst)
+    const results = repo.resultsForRun(second, 'rank-v1')
+    expect(results[0]?.best?.grade).toBe('B')
+  })
+
+  it('ranks with the model after a keyword-only run', async () => {
+    const { repo, service, filters } = setup([connector('a', [job({})])])
+    await service.run(repo.createRun(filters), filters, new AbortController().signal)
+    let calls = 0
+    const llm: LlmClient = {
+      label: 'fake',
+      tier: 'small',
+      complete: async () => {
+        calls++
+        return '{"score": 90, "fit": "ok", "gaps": "", "redFlags": "", "salary": "", "adLanguage": "en"}'
+      }
+    }
+    const withModel = new SearchService({
+      repo,
+      connectors: () => [connector('a', [job({})])],
+      llm: () => llm
+    })
+    const run = repo.createRun(filters)
+    await withModel.run(run, filters, new AbortController().signal)
+    expect(calls).toBeGreaterThan(0)
+    expect(repo.resultsForRun(run, 'rank-v1')[0]?.best?.score).toBe(90)
+  })
+})
+
+describe('work rights', () => {
+  const profile: Profile = {
+    ...EMPTY_PROFILE,
+    workAuthorizations: [
+      { country: 'TN', canWork: 'full' },
+      { country: 'IT', canWork: 'student_part_time', hoursCap: 20 },
+      { country: 'FR', canWork: 'remote_only' }
+    ],
+    defaultCanWork: 'remote_or_internship'
+  }
+  it('marks jobs he cannot legally take', () => {
+    expect(
+      checkEligibility(profile, { country: 'TN', workMode: 'onsite', employmentType: 'full_time' })
+        .eligible
+    ).toBe(true)
+    expect(
+      checkEligibility(profile, { country: 'IT', workMode: 'onsite', employmentType: 'full_time' })
+        .eligible
+    ).toBe(false)
+    expect(
+      checkEligibility(profile, { country: 'IT', workMode: 'onsite', employmentType: 'part_time' })
+        .eligible
+    ).toBe(true)
+    expect(
+      checkEligibility(profile, { country: 'FR', workMode: 'onsite', employmentType: 'full_time' })
+        .noteKey
+    ).toBe('elig.remoteOnly')
+    expect(
+      checkEligibility(profile, { country: 'DE', workMode: 'onsite', employmentType: 'internship' })
+        .eligible
+    ).toBe(true)
+    expect(
+      checkEligibility(profile, { country: 'DE', workMode: 'onsite', employmentType: 'full_time' })
+        .eligible
+    ).toBe(false)
+    expect(
+      checkEligibility(profile, { country: 'US', workMode: 'remote', employmentType: 'full_time' })
+        .eligible
+    ).toBe(true)
+  })
+})

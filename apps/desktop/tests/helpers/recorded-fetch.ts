@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /** One recorded HTTP exchange. Bodies are trimmed so fixtures stay small. */
@@ -42,6 +42,7 @@ export function recordingFetch(store: Recording[]): typeof fetch {
 }
 
 export function saveRecordings(name: string, store: Recording[]): void {
+  mkdirSync(FIXTURE_DIR, { recursive: true })
   writeFileSync(join(FIXTURE_DIR, `${name}.json`), `${JSON.stringify(store, null, 1)}\n`)
 }
 

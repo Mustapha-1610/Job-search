@@ -28,13 +28,6 @@
     "sectors": ["software", "support"]
   },
   {
-    "company": "GetYourGuide",
-    "ats": "greenhouse",
-    "slug": "getyourguide",
-    "countries": ["DE", "CH", "NL", "ES", "IT", "FR", "GB"],
-    "sectors": ["software", "support"]
-  },
-  {
     "company": "N26",
     "ats": "greenhouse",
     "slug": "n26",
@@ -91,13 +84,6 @@
     "sectors": ["software", "support"]
   },
   {
-    "company": "Back Market",
-    "ats": "greenhouse",
-    "slug": "backmarket",
-    "countries": ["FR", "ES", "DE", "IT", "US"],
-    "sectors": ["software", "support"]
-  },
-  {
     "company": "Monzo",
     "ats": "greenhouse",
     "slug": "monzo",
@@ -112,39 +98,11 @@
     "sectors": ["software", "support"]
   },
   {
-    "company": "Wise",
-    "ats": "greenhouse",
-    "slug": "transferwise",
-    "countries": ["GB", "EE", "HU", "ES", "US", "SG", "BE"],
-    "sectors": ["software", "support"]
-  },
-  {
     "company": "Celonis",
     "ats": "greenhouse",
     "slug": "celonis",
     "countries": ["DE", "NL", "ES", "US", "GB", "FR", "IT"],
     "sectors": ["software"]
-  },
-  {
-    "company": "Mollie",
-    "ats": "greenhouse",
-    "slug": "mollie",
-    "countries": ["NL", "BE", "FR", "DE", "GB", "PT"],
-    "sectors": ["software", "support"]
-  },
-  {
-    "company": "Doctolib",
-    "ats": "greenhouse",
-    "slug": "doctolib",
-    "countries": ["FR", "DE", "IT", "NL"],
-    "sectors": ["software", "support"]
-  },
-  {
-    "company": "Scalapay",
-    "ats": "greenhouse",
-    "slug": "scalapay",
-    "countries": ["IT", "FR", "ES"],
-    "sectors": ["software", "support"]
   },
   {
     "company": "Typeform",
@@ -154,24 +112,10 @@
     "sectors": ["software", "support"]
   },
   {
-    "company": "Glovo",
-    "ats": "greenhouse",
-    "slug": "glovo",
-    "countries": ["ES", "IT", "PT", "PL", "MA", "TN", "EG"],
-    "sectors": ["software", "support"]
-  },
-  {
     "company": "Careem",
     "ats": "greenhouse",
     "slug": "careem",
     "countries": ["AE", "SA", "QA", "JO", "PK"],
-    "sectors": ["software", "support"]
-  },
-  {
-    "company": "Talabat",
-    "ats": "greenhouse",
-    "slug": "talabat",
-    "countries": ["AE", "KW", "QA", "BH", "OM", "JO", "EG"],
     "sectors": ["software", "support"]
   },
   {
@@ -189,24 +133,10 @@
     "sectors": ["software"]
   },
   {
-    "company": "Mistral AI",
-    "ats": "lever",
-    "slug": "mistral",
-    "countries": ["FR", "GB", "US", "SG"],
-    "sectors": ["software"]
-  },
-  {
     "company": "Qonto",
     "ats": "lever",
     "slug": "qonto",
     "countries": ["FR", "DE", "IT", "ES"],
-    "sectors": ["software", "support"]
-  },
-  {
-    "company": "Alan",
-    "ats": "lever",
-    "slug": "alan",
-    "countries": ["FR", "ES", "BE", "CA"],
     "sectors": ["software", "support"]
   },
   {
@@ -221,13 +151,6 @@
     "ats": "lever",
     "slug": "satispay",
     "countries": ["IT", "FR", "DE", "LU"],
-    "sectors": ["software", "support"]
-  },
-  {
-    "company": "Bolt",
-    "ats": "lever",
-    "slug": "bolt",
-    "countries": ["EE", "DE", "PL", "PT", "GB", "ZA"],
     "sectors": ["software", "support"]
   },
   {
@@ -326,13 +249,6 @@
     "ats": "smartrecruiters",
     "slug": "Wolt",
     "countries": ["FI", "DE", "SE", "DK", "GR", "PL"],
-    "sectors": ["software", "support"]
-  },
-  {
-    "company": "Hostinger",
-    "ats": "workable",
-    "slug": "hostinger",
-    "countries": ["LT", "REMOTE"],
     "sectors": ["software", "support"]
   },
   {

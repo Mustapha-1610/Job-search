@@ -51,3 +51,13 @@ describe('fact guard', () => {
     expect(v.find((x) => x.value === '150')).toBeUndefined()
   })
 })
+
+describe('feed dates', () => {
+  it('parses feed date formats and never throws', async () => {
+    const { isoDate } = await import('../../src/main/connectors/util')
+    expect(isoDate('2026-05-01 10:00:00 UTC')).toBe('2026-05-01T10:00:00.000Z')
+    expect(isoDate(1767225600)).toBe('2026-01-01T00:00:00.000Z')
+    expect(isoDate('not a date')).toBeNull()
+    expect(isoDate(null)).toBeNull()
+  })
+})

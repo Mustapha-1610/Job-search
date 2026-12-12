@@ -6,7 +6,8 @@ import {
   salaryText,
   stripHtml,
   toEmployment,
-  toWorkMode
+  toWorkMode,
+  isoDate
 } from './util'
 import companies from '../../../data/companies.json'
 
@@ -82,7 +83,7 @@ const lever: Fetcher = async (b, ctx) => {
       city: loc,
       workMode,
       employmentType: toEmployment(j.categories?.commitment),
-      postedAt: j.createdAt ? new Date(j.createdAt).toISOString() : null,
+      postedAt: isoDate(j.createdAt),
       salaryText: salaryText(
         j.salaryRange?.min,
         j.salaryRange?.max,
@@ -199,7 +200,7 @@ const workable: Fetcher = async (b, ctx) => {
       city: j.city ?? '',
       workMode,
       employmentType: toEmployment(j.employment_type),
-      postedAt: j.published_on ? new Date(j.published_on).toISOString() : null,
+      postedAt: isoDate(j.published_on),
       salaryText: '',
       description: stripHtml(j.description ?? '')
     }
@@ -237,11 +238,7 @@ const recruitee: Fetcher = async (b, ctx) => {
       city: j.city ?? '',
       workMode,
       employmentType: toEmployment(j.employment_type_code),
-      postedAt: j.published_at
-        ? new Date(
-            j.published_at.replace(' ', 'T') + (j.published_at.includes('Z') ? '' : 'Z')
-          ).toISOString()
-        : null,
+      postedAt: isoDate(j.published_at),
       salaryText: '',
       description: stripHtml(`${j.description ?? ''}\n${j.requirements ?? ''}`)
     }

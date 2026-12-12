@@ -123,3 +123,17 @@ export function matchesQuery(job: NormalizedJob, q: SearchQuery): boolean {
   }
   return true
 }
+
+/** Parses a date from a job feed; returns null instead of throwing on odd formats. */
+export function isoDate(value: string | number | null | undefined): string | null {
+  if (value === null || value === undefined || value === '') return null
+  const tries: (string | number)[] =
+    typeof value === 'number'
+      ? [value < 1e12 ? value * 1000 : value]
+      : [value, value.replace(' UTC', 'Z').replace(' ', 'T'), value.replace(' ', 'T') + 'Z']
+  for (const v of tries) {
+    const d = new Date(v)
+    if (!Number.isNaN(d.getTime())) return d.toISOString()
+  }
+  return null
+}

@@ -1,5 +1,13 @@
 import type { SourceConnector } from './types'
-import { countryFor, finish, matchesQuery, salaryText, stripHtml, toEmployment } from './util'
+import {
+  countryFor,
+  finish,
+  matchesQuery,
+  salaryText,
+  stripHtml,
+  toEmployment,
+  isoDate
+} from './util'
 
 const anyRemote = (): boolean => true
 
@@ -42,7 +50,7 @@ export const remotive: SourceConnector = {
           city: r.candidate_required_location || 'Worldwide',
           workMode: 'remote',
           employmentType: toEmployment(r.job_type),
-          postedAt: r.publication_date ? new Date(r.publication_date).toISOString() : null,
+          postedAt: isoDate(r.publication_date),
           salaryText: r.salary ?? '',
           description: stripHtml(r.description ?? '')
         },
@@ -99,7 +107,7 @@ export const himalayas: SourceConnector = {
             city: loc || 'Worldwide',
             workMode: 'remote',
             employmentType: toEmployment(r.employmentType),
-            postedAt: r.pubDate ? new Date(r.pubDate * 1000).toISOString() : null,
+            postedAt: isoDate(r.pubDate),
             salaryText: salaryText(r.minSalary, r.maxSalary, r.currency),
             description: stripHtml(r.description ?? r.excerpt ?? '')
           },
@@ -164,7 +172,7 @@ export const jobicy: SourceConnector = {
           city: r.jobGeo ?? 'Anywhere',
           workMode: 'remote',
           employmentType: toEmployment(r.jobType?.[0]),
-          postedAt: r.pubDate ? new Date(r.pubDate).toISOString() : null,
+          postedAt: isoDate(r.pubDate),
           salaryText: salaryText(r.annualSalaryMin, r.annualSalaryMax, r.salaryCurrency),
           description: stripHtml(r.jobDescription ?? r.jobExcerpt ?? '')
         },
@@ -217,7 +225,7 @@ export const remoteok: SourceConnector = {
           city: r.location || 'Worldwide',
           workMode: 'remote',
           employmentType: 'unknown',
-          postedAt: r.epoch ? new Date(r.epoch * 1000).toISOString() : null,
+          postedAt: isoDate(r.epoch),
           salaryText: salaryText(r.salary_min, r.salary_max, 'USD'),
           description: stripHtml(r.description ?? '')
         },

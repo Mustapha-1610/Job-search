@@ -1,6 +1,6 @@
 import { EURES_COUNTRIES } from '@shared/countries'
 import type { SourceConnector } from './types'
-import { finish, matchesQuery, stripHtml, toEmployment } from './util'
+import { finish, matchesQuery, stripHtml, toEmployment, isoDate } from './util'
 
 const API = 'https://europa.eu/eures/api/jv-searchengine/public'
 
@@ -109,7 +109,7 @@ export const eures: SourceConnector = {
                   ? 'internship'
                   : v.positionScheduleCodes?.[0]
               ),
-              postedAt: v.creationDate ? new Date(v.creationDate).toISOString() : null,
+              postedAt: isoDate(v.creationDate),
               salaryText: '',
               description
             },

@@ -99,6 +99,8 @@ for (const theme of ['light', 'dark'] as const) {
     await page.reload()
     for (const nav of ['results', 'search', 'sources', 'profile', 'settings', 'applications']) {
       await page.getByTestId(`nav-${nav}`).click()
+      // Measure final colours, not a button mid-fade from its disabled shade.
+      await page.addStyleTag({ content: '*,*::before,*::after{transition:none!important}' })
       await page.waitForTimeout(300)
       // Electron can't open the extra page AxeBuilder needs; run axe-core in place.
       await page.evaluate(axe.source)

@@ -36,7 +36,12 @@ export async function ensureTectonic(toolsDir: string): Promise<string> {
   const archive = join(dir, name)
   await pipeline(Readable.fromWeb(res.body as never), createWriteStream(archive))
   // bsdtar ships with macOS and Windows 10+, and extracts both .tar.gz and .zip.
-  await run('tar', ['-xf', archive, '-C', dir])
+  // Full path on Windows: a Git for Windows GNU tar earlier on PATH cannot read .zip.
+  const tar =
+    process.platform === 'win32'
+      ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
+      : 'tar'
+  await run(tar, ['-xf', archive, '-C', dir])
   if (!existsSync(bin))
     throw new Error('The LaTeX engine archive did not contain the expected program')
   return bin
@@ -48,9 +53,10 @@ export interface CompileResult {
   log: string
 }
 
-export function countPdfPages(pdf: Buffer): number {
-  const matches = pdf.toString('latin1').match(/\/Type\s*\/Page(?!s)/g)
-  return matches ? matches.length : 0
+/** Real page count: Tectonic packs page objects into compressed streams, so a text scan finds none. */
+export async function countPdfPages(pdf: Buffer): Promise<number> {
+  const { getDocumentProxy } = await import('unpdf')
+  return (await getDocumentProxy(new Uint8Array(pdf))).numPages
 }
 
 /** Compiles LaTeX source to PDF. The first run downloads TeX packages once. */
@@ -70,7 +76,11 @@ export async function compileLatex(
       maxBuffer: 10 * 1024 * 1024
     })
     const pdfPath = join(workDir, `${baseName}.pdf`)
-    return { pdfPath, pages: countPdfPages(readFileSync(pdfPath)), log: `${stdout}\n${stderr}` }
+    return {
+      pdfPath,
+      pages: await countPdfPages(readFileSync(pdfPath)),
+      log: `${stdout}\n${stderr}`
+    }
   } catch (err) {
     const e = err as { stderr?: string; message: string }
     throw new Error(`LaTeX failed to compile: ${(e.stderr ?? e.message).slice(-1500)}`, {

@@ -103,7 +103,12 @@ export async function prepareApplication(
   llm: LlmClient,
   input: { job: Job; cv: Cv; target: JobTarget | null; profile: Profile; settings: AppSettings }
 ): Promise<PreparedApplication> {
-  const { job, cv, profile, settings } = input
+  const { job, profile, settings } = input
+  // Re-parse LaTeX so the base matches the tailored CV even if the stored map came from an older parser.
+  const cv =
+    input.cv.format === 'latex'
+      ? { ...input.cv, content: parseLatexCv(input.cv.source).content }
+      : input.cv
   const lintHints: string[] = []
   const analysis = await analyzeJob(llm, job)
   const letterLanguage = SUPPORTED_LETTER_LANGS.includes(analysis.adLanguage)
@@ -159,13 +164,21 @@ export async function prepareApplication(
     workRightsNote: workRightsNote(profile, job)
   }
   let letter = autoFix(await writeLetter(llm, base))
+  const [minWords, maxWords] = LETTER_WORDS[settings.letterLength]
   for (let round = 0; round < 2; round++) {
     const flags = lintText(letter, letterLanguage)
     const facts = checkFacts(letter, letterSources)
-    if (flags.length === 0 && facts.length === 0) break
+    const words = letter.split(/\s+/).filter(Boolean).length
+    const badLength = words < minWords || words > maxWords
+    if (flags.length === 0 && facts.length === 0 && !badLength) break
     const fixHints = [
       ...flags.map((f) => `${f.message} ("${f.match}")`),
-      ...facts.map((f) => `Remove "${f.value}": it is not in the CV`)
+      ...facts.map((f) => `Remove "${f.value}": it is not in the CV`),
+      ...(badLength
+        ? [
+            `The letter has ${words} words; make it ${minWords + 20}-${maxWords - 40} words using only facts from the CV and the ad`
+          ]
+        : [])
     ]
     letter = autoFix(await writeLetter(llm, { ...base, previous: letter, fixHints }))
   }
@@ -214,6 +227,9 @@ export async function prepareApplication(
   }
 }
 
+/** Allowed letter length in words, per length setting. */
+const LETTER_WORDS = { short: [120, 260], standard: [160, 360] } as const
+
 export function runChecks(i: {
   base: CvContent
   tailored: CvContent
@@ -239,7 +255,7 @@ export function runChecks(i: {
     message: letterFacts.map((v) => v.value).join(', ')
   })
   const words = i.letter.split(/\s+/).filter(Boolean).length
-  const [min, max] = i.length === 'short' ? [120, 260] : [160, 360]
+  const [min, max] = LETTER_WORDS[i.length]
   checks.push({ id: 'letterLength', ok: words >= min && words <= max, message: String(words) })
   checks.push({
     id: 'placeholders',

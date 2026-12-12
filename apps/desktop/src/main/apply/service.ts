@@ -182,7 +182,7 @@ export class ApplyService {
       writeFileSync(pdfPath, pdf)
       if (baseCv.format !== 'latex') {
         pdfOk = true
-        pdfMessage = `${countPdfPages(pdf)}`
+        pdfMessage = `${await countPdfPages(pdf)}`
       }
     }
     checks.push({ id: 'pdf', ok: pdfOk, message: pdfMessage })

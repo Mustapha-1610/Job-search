@@ -190,7 +190,7 @@ export function parseLatexCv(src: string): ParsedLatex {
         const after = src.slice(es.headEnd, eEnd)
         const desc = after.match(/\\textit\{([^}]*)\}/)
         // A plain onecolentry line right after the heading (e.g. university name)
-        const sub = after.match(/\\begin\{onecolentry\}\s*([^\\][^\n]*)\n/)
+        const sub = after.match(/\\begin\{onecolentry\}\s*([^\\\s][^\n]*)\n/)
         entries.push({
           id: eid,
           heading:

@@ -2,6 +2,12 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { applyLatexEdits, latexToText, parseLatexCv, textToLatex } from '../../src/main/cv/latex'
+import { countPdfPages } from '../../src/main/cv/tectonic'
+
+it('counts the pages of a Tectonic PDF (compressed page objects)', async () => {
+  const pdf = readFileSync(join(__dirname, '../fixtures/cv/swe-tectonic.pdf'))
+  expect(await countPdfPages(pdf)).toBe(1)
+})
 
 const fixture = (name: string): string =>
   readFileSync(join(__dirname, '../fixtures/cv', name), 'utf8')
@@ -23,6 +29,10 @@ describe('LaTeX CV parser', () => {
     expect(exp.entries[0]!.dates).toBe('Aug 2024 – Mar 2026')
     expect(exp.entries[0]!.heading).toContain('Software Engineer')
     expect(exp.entries[0]!.description).toBe('Online marketplace for booking local services.')
+    // Commands in the first onecolentry are not a subtitle line.
+    expect(exp.entries[0]!.heading).not.toContain('Online marketplace')
+    expect(exp.entries[1]!.heading).toBe('Full-Stack Developer Intern, Sample Labs, Lyon, France')
+    expect(content.sections[0]!.entries[0]!.heading).toContain('· Example University')
     expect(exp.entries[0]!.bullets[0]!.text).toBe(
       'Cut API response times by 40% across more than 15 endpoints by optimizing PostgreSQL queries.'
     )

@@ -1,6 +1,6 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { AppSettings, Cv, CvReview, Profile, SearchFilters } from '@shared/types'
+import type { AppSettings, Cv, CvReview, Profile, SearchFilters, UpdateStatus } from '@shared/types'
 import type { IpcHandlers } from './router'
 import type { AppDatabase } from '../db/client'
 import { databaseHealth } from '../db/client'
@@ -42,6 +42,7 @@ export interface HandlerContext {
   openPath: (path: string) => Promise<void>
   /** Colour of the native window buttons drawn over the app's title bar (Windows/Linux). */
   setTitleBarColors?: (symbolColor: string) => void
+  updater?: { getStatus(): UpdateStatus; check(): Promise<UpdateStatus>; install(): void }
   htmlToPdf: (html: string) => Promise<Buffer>
   fetchText: (url: string) => Promise<string>
 }
@@ -91,6 +92,14 @@ export function createHandlers(ctx: HandlerContext): IpcHandlers {
       await ctx.openPath(path)
       return true
     },
+    'update:status': () =>
+      ctx.updater?.getStatus() ?? { state: 'devBuild', version: ctx.appVersion },
+    'update:check': async () =>
+      (await ctx.updater?.check()) ?? { state: 'devBuild', version: ctx.appVersion },
+    'update:install': () => {
+      ctx.updater?.install()
+      return true
+    },
     'app:titleBar': ({ symbolColor }) => {
       ctx.setTitleBarColors?.(symbolColor)
       return true
@@ -105,7 +114,10 @@ export function createHandlers(ctx: HandlerContext): IpcHandlers {
         'reviewBeforeSend',
         'letterTone',
         'letterLength',
-        'onboardingDone'
+        'onboardingDone',
+        'autoUpdate',
+        'crashReports',
+        'tourDone'
       ]
       const clean = Object.fromEntries(
         Object.entries(patch).filter(([k]) => allowed.includes(k as keyof AppSettings))

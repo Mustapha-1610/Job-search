@@ -21,6 +21,9 @@ mac:
   target:
     - target: dmg
       arch: [universal]
+    # The zip is what auto-update downloads on macOS.
+    - target: zip
+      arch: [universal]
   category: public.app-category.productivity
   # better-sqlite3 ships one prebuild per platform/arch and picks the right one
   # at runtime, so the same files appear in both halves of the universal app.
@@ -28,3 +31,9 @@ mac:
 linux:
   target: AppImage
 npmRebuild: false
+# Auto-update reads releases of the public GitHub repository.
+publish:
+  provider: github
+  owner: Mustapha-1610
+  repo: Job-search
+  releaseType: release

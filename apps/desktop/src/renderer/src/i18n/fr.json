@@ -483,6 +483,29 @@
     },
     "about": "À propos",
     "privacy": "Votre profil, vos CV, offres et candidatures sont stockés uniquement sur cet ordinateur.",
-    "openData": "Ouvrir le dossier de données"
+    "openData": "Ouvrir le dossier de données",
+    "updates": "Mises à jour",
+    "version": "Version {{version}}",
+    "updateCheck": "Rechercher des mises à jour",
+    "updateRestart": "Redémarrer pour mettre à jour",
+    "autoUpdate": "Rechercher les mises à jour au démarrage",
+    "autoUpdateHint": "Les nouvelles versions se téléchargent en arrière-plan et s'installent à la prochaine fermeture de l'application.",
+    "update": {
+      "idle": "",
+      "devBuild": "Version lancée depuis le code : le raccourci la met à jour.",
+      "checking": "Recherche…",
+      "upToDate": "Vous avez la dernière version.",
+      "available": "La version {{next}} est disponible.",
+      "downloading": "Téléchargement {{percent}} %…",
+      "ready": "La version {{next}} est prête à être installée.",
+      "error": "Impossible de rechercher les mises à jour."
+    },
+    "privacyTitle": "Confidentialité",
+    "privacyLocal": "Votre profil, vos CV, les offres et vos candidatures sont stockés uniquement dans une base de données sur cet ordinateur.",
+    "privacyModel": "Les offres et votre CV sont envoyés uniquement au modèle d'IA que vous avez choisi. Avec un modèle local, rien ne quitte cet ordinateur.",
+    "privacySources": "Les sites d'emploi voient une simple demande d'offres, sans données personnelles.",
+    "privacyNoTracking": "Pas de compte, pas de statistiques, pas de suivi.",
+    "crashReports": "Conserver les rapports de plantage",
+    "crashReportsHint": "Si l'application plante, un rapport est enregistré dans le dossier de données pour que vous puissiez le joindre à un signalement. Rien n'est envoyé. Prend effet après un redémarrage."
   }
 }

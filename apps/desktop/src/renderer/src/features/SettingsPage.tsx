@@ -117,14 +117,24 @@ export function SettingsPage() {
             </Field>
           </div>
         </Card>
-        {info.data && (
-          <Card>
-            <CardHeader title={t('settings.about')} />
-            <div className="grid grid-cols-1 gap-2 p-5 text-sm text-slate-600 dark:text-slate-400">
-              <p>
-                {info.data.name} {info.data.version} · {info.data.platform}
-              </p>
-              <p>{t('settings.privacy')}</p>
+        <UpdatesCard />
+        <Card>
+          <CardHeader title={t('settings.privacyTitle')} />
+          <div className="grid grid-cols-1 gap-4 p-5 text-sm text-slate-600 dark:text-slate-400">
+            <p>{t('settings.privacy')}</p>
+            <ul className="list-disc space-y-1 pl-5">
+              <li>{t('settings.privacyLocal')}</li>
+              <li>{t('settings.privacyModel')}</li>
+              <li>{t('settings.privacySources')}</li>
+              <li>{t('settings.privacyNoTracking')}</li>
+            </ul>
+            <Switch
+              checked={s.crashReports}
+              onChange={(v) => void save({ crashReports: v })}
+              label={t('settings.crashReports')}
+              description={t('settings.crashReportsHint')}
+            />
+            {info.data && (
               <div>
                 <Button
                   size="sm"
@@ -134,11 +144,65 @@ export function SettingsPage() {
                   {t('settings.openData')}
                 </Button>
               </div>
-            </div>
-          </Card>
-        )}
+            )}
+          </div>
+        </Card>
       </div>
     </div>
+  )
+}
+
+function UpdatesCard() {
+  const { t } = useTranslation()
+  const settings = useIpc('settings:get')
+  const status = useIpc('update:status', undefined, { refetchInterval: 2000 })
+  const save = useSaveSettings()
+  const [checking, setChecking] = useState(false)
+  const u = status.data
+  if (!u || !settings.data) return null
+  return (
+    <Card>
+      <CardHeader title={t('settings.updates')} />
+      <div className="grid grid-cols-1 gap-4 p-5">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          <span className="font-medium">{t('settings.version', { version: u.version })}</span>
+          <span className="text-slate-600 dark:text-slate-400" data-testid="update-state">
+            {t(`settings.update.${u.state}`, { next: u.next ?? '', percent: u.percent ?? 0 })}
+          </span>
+          <div className="ml-auto flex gap-2">
+            {u.state === 'ready' ? (
+              <Button size="sm" onClick={() => void call('update:install')}>
+                {t('settings.updateRestart')}
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={checking || u.state === 'checking' || u.state === 'downloading'}
+                onClick={async () => {
+                  setChecking(true)
+                  try {
+                    await call('update:check')
+                    await status.refetch()
+                  } finally {
+                    setChecking(false)
+                  }
+                }}
+              >
+                {t('settings.updateCheck')}
+              </Button>
+            )}
+          </div>
+        </div>
+        {u.state === 'error' && u.message && <Alert tone="amber">{u.message}</Alert>}
+        <Switch
+          checked={settings.data.autoUpdate}
+          onChange={(v) => void save({ autoUpdate: v })}
+          label={t('settings.autoUpdate')}
+          description={t('settings.autoUpdateHint')}
+        />
+      </div>
+    </Card>
   )
 }
 

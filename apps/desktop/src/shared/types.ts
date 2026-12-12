@@ -110,6 +110,21 @@ export interface AppSettings {
   letterLength: 'short' | 'standard'
   ai: AiSettings | null
   onboardingDone: boolean
+  /** Check GitHub Releases for a new version at start-up (packaged builds only). */
+  autoUpdate: boolean
+  /** Keep crash reports on this computer so the user can attach them to a report. */
+  crashReports: boolean
+  /** The short first-run tour has been seen. */
+  tourDone: boolean
+}
+
+export interface UpdateStatus {
+  state:
+    'idle' | 'devBuild' | 'checking' | 'upToDate' | 'available' | 'downloading' | 'ready' | 'error'
+  version: string
+  next?: string
+  percent?: number
+  message?: string
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -119,7 +134,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   letterTone: 'neutral',
   letterLength: 'standard',
   ai: null,
-  onboardingDone: false
+  onboardingDone: false,
+  autoUpdate: true,
+  crashReports: false,
+  tourDone: false
 }
 
 // ---- CVs ----

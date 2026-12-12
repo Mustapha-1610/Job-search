@@ -12,7 +12,8 @@ import type {
   Profile,
   SearchFilters,
   SearchStatus,
-  SourceInfo
+  SourceInfo,
+  UpdateStatus
 } from './types'
 
 /**
@@ -56,6 +57,9 @@ export const contract = {
   ),
   'app:openExternal': channel<boolean>()(z.string().url()),
   'app:openPath': channel<boolean>()(z.string().min(1)),
+  'update:status': channel<UpdateStatus>()(z.undefined()),
+  'update:check': channel<UpdateStatus>()(z.undefined()),
+  'update:install': channel<boolean>()(z.undefined()),
   'app:titleBar': channel<boolean>()(
     z.object({ symbolColor: z.string().regex(/^#[0-9a-f]{6}$/i) })
   ),

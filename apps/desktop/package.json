@@ -32,6 +32,7 @@
     "better-sqlite3": "^13.2.0",
     "cheerio": "^1.2.0",
     "drizzle-orm": "^0.45.4",
+    "electron-updater": "^6.8.11",
     "fast-xml-parser": "^5.12.1",
     "mammoth": "^1.13.1",
     "unpdf": "^3.1.0",

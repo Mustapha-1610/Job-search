@@ -483,6 +483,29 @@
     },
     "about": "About",
     "privacy": "Your profile, CVs, jobs and applications are stored only on this computer.",
-    "openData": "Open data folder"
+    "openData": "Open data folder",
+    "updates": "Updates",
+    "version": "Version {{version}}",
+    "updateCheck": "Check for updates",
+    "updateRestart": "Restart to update",
+    "autoUpdate": "Check for updates when the app starts",
+    "autoUpdateHint": "New versions download in the background and install the next time you close the app.",
+    "update": {
+      "idle": "",
+      "devBuild": "Running from source: the shortcut updates it.",
+      "checking": "Checking...",
+      "upToDate": "You have the latest version.",
+      "available": "Version {{next}} is available.",
+      "downloading": "Downloading {{percent}}%...",
+      "ready": "Version {{next}} is ready to install.",
+      "error": "Could not check for updates."
+    },
+    "privacyTitle": "Privacy",
+    "privacyLocal": "Your profile, CVs, jobs and applications are stored only in a database on this computer.",
+    "privacyModel": "Job ads and your CV are sent only to the AI model you chose. With a local model nothing leaves this computer.",
+    "privacySources": "Job sites see a normal request for job listings, with no personal data.",
+    "privacyNoTracking": "No account, no analytics, no tracking.",
+    "crashReports": "Keep crash reports",
+    "crashReportsHint": "If the app crashes, save a report in the data folder so you can attach it when you report a problem. Nothing is sent. Applies after a restart."
   }
 }

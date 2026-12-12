@@ -125,6 +125,15 @@ export const baJobsuche: SourceConnector = {
         if (matchesQuery(job, { ...q, keywords: [], countries: [] })) yield job
       }
     }
+  },
+  async details(refnr, ctx) {
+    const id = Buffer.from(refnr, 'utf8').toString('base64')
+    const d = await ctx.fetchJson<{
+      stellenangebotsBeschreibung?: string
+      stellenbeschreibung?: string
+    }>(`${BA_BASE}/pc/v4/jobdetails/${id}`, { headers: BA_HEADERS })
+    const text = d.stellenangebotsBeschreibung ?? d.stellenbeschreibung ?? ''
+    return text ? stripHtml(text).slice(0, 12_000) : null
   }
 }
 

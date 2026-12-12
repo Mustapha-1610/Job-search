@@ -199,10 +199,32 @@ export class SearchService {
     }
     this.status.toRank = work.length
     const cvs = new Map(repo.listCvs().map((c) => [c.id, c]))
+    const withDetails = new Map(
+      this.deps
+        .connectors()
+        .filter((c) => c.details)
+        .map((c) => [c.id, c])
+    )
+    const detailed = new Set<number>()
     for (const item of work) {
       while (this.rankPaused && !signal.aborted) await new Promise((r) => setTimeout(r, 300))
       if (signal.aborted) return
       const job = jobs.find((j) => j.id === item.jobId)!
+      const source = withDetails.get(job.sourceId)
+      if (llm && source && !detailed.has(job.id) && job.description.length < 400) {
+        // Short summaries rank badly; fetch the full ad once before the model reads it.
+        detailed.add(job.id)
+        try {
+          const ctx = createContext(signal, () => {}, this.deps.fetchImpl)
+          const text = await source.details!(job.sourceJobId, ctx)
+          if (text && text.length > job.description.length) {
+            job.description = text
+            repo.setJobDescription(job.id, text)
+          }
+        } catch {
+          // Keep the summary; ranking still works on the title.
+        }
+      }
       const elig = checkEligibility(profile, job)
       const base = {
         jobId: job.id,

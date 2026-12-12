@@ -153,6 +153,32 @@ describe('search', () => {
     expect(calls).toBeGreaterThan(0)
     expect(repo.resultsForRun(run, 'rank-v1')[0]?.best?.score).toBe(90)
   })
+
+  it('fetches the full ad once before the model ranks a short summary', async () => {
+    const prompts: string[] = []
+    const llm: LlmClient = {
+      label: 'fake',
+      tier: 'small',
+      complete: async ({ prompt }) => {
+        prompts.push(prompt)
+        return '{"score": 80, "fit": "ok", "gaps": "", "redFlags": "", "salary": "", "adLanguage": "de"}'
+      }
+    }
+    let detailCalls = 0
+    const src: SourceConnector = {
+      ...connector('ba', [job({ sourceId: 'ba', description: 'Kundendienstberater/in' })]),
+      async details(id) {
+        detailCalls++
+        return `Full ad ${id}: customer support in German and English, ticket system.`
+      }
+    }
+    const { repo, service, filters } = setup([src], llm)
+    const run = repo.createRun(filters)
+    await service.run(run, filters, new AbortController().signal)
+    expect(detailCalls).toBe(1)
+    expect(prompts.some((p) => p.includes('Full ad 1'))).toBe(true)
+    expect(repo.jobsForRun(run)[0]?.description).toContain('ticket system')
+  })
 })
 
 describe('work rights', () => {

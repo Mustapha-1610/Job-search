@@ -330,6 +330,10 @@ export class Repo {
     return { id: row.id, isNew: true }
   }
 
+  setJobDescription(id: number, description: string): void {
+    this.db.update(t.job).set({ description }).where(eq(t.job.id, id)).run()
+  }
+
   getJob(id: number): Job | null {
     const r = this.db.select().from(t.job).where(eq(t.job.id, id)).get()
     return r ? this.toJob(r) : null

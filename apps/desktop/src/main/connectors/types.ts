@@ -36,6 +36,11 @@ export interface SourceConnector {
   /** Whether this connector has anything to search for these countries. */
   covers(countries: string[]): boolean
   search(q: SearchQuery, ctx: ConnectorContext): AsyncGenerator<NormalizedJob>
+  /**
+   * Full ad text for sources whose search answer only has a summary. Called before
+   * the model ranks the job, at most once per job; returns null when not available.
+   */
+  details?(sourceJobId: string, ctx: ConnectorContext): Promise<string | null>
 }
 
 export interface CompanyBoard {

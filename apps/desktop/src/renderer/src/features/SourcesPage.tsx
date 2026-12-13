@@ -64,7 +64,6 @@ export function SourcesPage() {
       <PageHeader title={t('sources.title')} description={t('sources.subtitle')} />
       <div className="grid grid-cols-1 gap-5">
         <AddPlatform onAdded={refresh} />
-        <AddJobByUrl />
         <Card>
           <CardHeader
             title={t('sources.list')}
@@ -226,11 +225,14 @@ function AddPlatform({ onAdded }: { onAdded: () => void }) {
   )
 }
 
-function AddJobByUrl() {
+export function AddJobByUrl({ startOpen = false }: { startOpen?: boolean }) {
   const { t } = useTranslation()
   const openApplication = useNav((s) => s.openApplication)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(startOpen)
   const [form, setForm] = useState({ url: '', title: '', company: '', description: '' })
+  const [ranked, setRanked] = useState<{ grade: string; target: string; title: string } | null>(
+    null
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) =>
@@ -248,8 +250,10 @@ function AddJobByUrl() {
         else if (r.skipped.length) setError(t('results.alreadyApplied'))
       } else if (jobId) {
         await call('jobs:save', { jobId, saved: true })
+        const r = await call('jobs:rankNow', jobId)
+        setRanked(r ? { grade: r.grade, target: r.target, title: form.title } : null)
         setForm({ url: '', title: '', company: '', description: '' })
-        setOpen(false)
+        setOpen(startOpen)
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -304,7 +308,7 @@ function AddJobByUrl() {
               {t('common.cancel')}
             </Button>
             <Button disabled={!valid} loading={busy} onClick={() => void submit(false)}>
-              {t('sources.saveJob')}
+              {t('sources.saveAndRank')}
             </Button>
             <Button
               variant="primary"
@@ -315,6 +319,17 @@ function AddJobByUrl() {
               {t('sources.prepare')}
             </Button>
           </div>
+        </div>
+      )}
+      {ranked && (
+        <div className="border-t border-slate-100 px-5 py-3 dark:border-slate-800" role="status">
+          <Alert tone="green">
+            {t('sources.rankedResult', {
+              title: ranked.title,
+              grade: ranked.grade,
+              target: ranked.target
+            })}
+          </Alert>
         </div>
       )}
     </Card>

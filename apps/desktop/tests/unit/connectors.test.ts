@@ -18,7 +18,8 @@ const query: SearchQuery = {
   includeKeywords: [],
   excludeKeywords: [],
   keywords: ['support'],
-  since: null
+  since: null,
+  titles: []
 }
 
 function checkJob(j: NormalizedJob, sourceId: string): void {

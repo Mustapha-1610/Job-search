@@ -5,11 +5,11 @@ name: Live job sources
 on:
   workflow_dispatch:
   schedule:
-    - cron: '0 6 * * 1'
+    - cron: "0 6 * * 1"
   pull_request:
     paths:
-      - 'apps/desktop/src/main/connectors/**'
-      - 'apps/desktop/data/companies.json'
+      - "apps/desktop/src/main/connectors/**"
+      - "apps/desktop/data/companies.json"
 
 permissions:
   contents: read

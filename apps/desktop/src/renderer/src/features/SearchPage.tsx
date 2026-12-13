@@ -2,24 +2,18 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, CircleAlert, Loader2, Pause, Play, Search, X } from 'lucide-react'
-import { REGIONS } from '@shared/countries'
+import { ALL_COUNTRIES, REGIONS } from '@shared/countries'
 import {
   MAX_COUNTRIES,
+  type DropReason,
   type EmploymentType,
   type PostedWithin,
   type SearchFilters,
   type WorkMode
 } from '@shared/types'
-import {
-  Alert,
-  Button,
-  Card,
-  CardHeader,
-  Chip,
-  Field,
-  PageHeader,
-  TagInput
-} from '../components/ui'
+import { Alert, Button, Card, CardHeader, Chip, Field, PageHeader } from '../components/ui'
+import { Combobox, TagPicker } from '../components/pickers'
+import { EXCLUDE_OPTIONS, SKILL_OPTIONS } from '../lib/lists'
 import { call, useIpc } from '../lib/api'
 import { countryName } from '../lib/format'
 import { useNav } from '../lib/nav'
@@ -63,6 +57,12 @@ export function SearchPage() {
 
   const set = (patch: Partial<SearchFilters>): void => setFilters({ ...filters, ...patch })
   const tooMany = filters.countries.length >= MAX_COUNTRIES
+  const en = new Intl.DisplayNames(['en'], { type: 'region' })
+  const countryOptions = ALL_COUNTRIES.map((c) => ({
+    value: c,
+    label: countryName(c),
+    keywords: c === 'REMOTE' ? ['remote', 'worldwide'] : [c, en.of(c) ?? '']
+  }))
 
   const start = async (): Promise<void> => {
     setError('')
@@ -132,6 +132,17 @@ export function SearchPage() {
                 ))}
               </div>
             )}
+            <Combobox
+              className="max-w-sm"
+              ariaLabel={t('search.addCountry')}
+              placeholder={t('search.addCountry')}
+              value=""
+              options={countryOptions}
+              onChange={(c) => {
+                if (!filters.countries.includes(c) && !tooMany)
+                  set({ countries: [...filters.countries, c] })
+              }}
+            />
             <div className="flex flex-wrap gap-1">
               {REGIONS.map((r) => (
                 <button
@@ -205,15 +216,17 @@ export function SearchPage() {
             </Field>
             <div className="grid grid-cols-1 gap-4">
               <Field label={t('search.include')}>
-                <TagInput
+                <TagPicker
                   value={filters.includeKeywords}
+                  suggestions={SKILL_OPTIONS}
                   onChange={(v) => set({ includeKeywords: v })}
                   placeholder={t('search.keywordPlaceholder')}
                 />
               </Field>
               <Field label={t('search.exclude')}>
-                <TagInput
+                <TagPicker
                   value={filters.excludeKeywords}
+                  suggestions={EXCLUDE_OPTIONS}
                   onChange={(v) => set({ excludeKeywords: v })}
                   placeholder={t('search.excludePlaceholder')}
                 />
@@ -257,11 +270,21 @@ export function SearchProgress() {
   })
   const s = status.data
   if (!s) return null
+  const total = s.sources.reduce((n, x) => n + x.found, 0)
+  const dropped: Partial<Record<DropReason, number>> = {}
+  for (const src of s.sources)
+    for (const [k, v] of Object.entries(src.dropped ?? {}))
+      dropped[k as DropReason] = (dropped[k as DropReason] ?? 0) + (v ?? 0)
+  const droppedList = (Object.entries(dropped) as [DropReason, number][])
+    .filter(([, v]) => v > 0)
+    .sort((a, b) => b[1] - a[1])
+  const droppedTotal = droppedList.reduce((n, [, v]) => n + v, 0)
+  const finished = !['searching', 'pending'].includes(s.state)
   return (
     <Card>
       <CardHeader
         title={t(`search.state.${s.state}`)}
-        description={t('search.found', { count: s.newJobs })}
+        description={t('search.foundTotal', { count: total, fresh: s.newJobs })}
         actions={
           <>
             {s.state === 'ranking' && (
@@ -305,6 +328,23 @@ export function SearchProgress() {
             )}
           </div>
         ))}
+        {finished && droppedTotal > 0 && (
+          <div className="mt-2" data-testid="dropped-summary">
+            <Alert tone="blue">
+              {t('search.droppedSummary', {
+                count: droppedTotal,
+                list: droppedList
+                  .map(([k, v]) =>
+                    t('search.droppedBy', { count: v, filter: t(`search.drop.${k}`) })
+                  )
+                  .join(', ')
+              })}
+              {droppedList[0] &&
+                ['employment', 'date', 'workMode'].includes(droppedList[0][0]) &&
+                droppedList[0][1] > total && <> {t(`search.dropTip.${droppedList[0][0]}`)}</>}
+            </Alert>
+          </div>
+        )}
         {s.toRank > 0 && (
           <div className="mt-3">
             <div className="mb-1 flex justify-between text-xs text-slate-500">
@@ -321,7 +361,20 @@ export function SearchProgress() {
             </div>
           </div>
         )}
-        {s.message && <p className="text-xs text-amber-700 dark:text-amber-300">{s.message}</p>}
+        {s.message === 'preRank' ? (
+          <p className="text-xs text-slate-500">{t('search.preRanking')}</p>
+        ) : s.message.startsWith('preRankFailed: ') ? (
+          <p className="text-xs text-amber-700 dark:text-amber-300">
+            {t('search.preRankFailed', { error: s.message.slice(15) })}
+          </p>
+        ) : (
+          s.message && <p className="text-xs text-amber-700 dark:text-amber-300">{s.message}</p>
+        )}
+        {!!s.preRankSkipped && (
+          <p className="text-xs text-slate-500" data-testid="prerank-skipped">
+            {t('search.preRankSkipped', { count: s.preRankSkipped })}
+          </p>
+        )}
       </div>
     </Card>
   )

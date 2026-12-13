@@ -1,7 +1,8 @@
 import type { NormalizedJob, SourceConnector } from './types'
 import { guessCountry } from '@shared/countries'
-import { withLocalKeywords } from '../search/keywords'
-import { finish, isoDate, matchesQuery, stripHtml, toEmployment } from './util'
+import { localExtras } from '../search/keywords'
+import { topTerms } from './types'
+import { finish, isoDate, stripHtml, toEmployment } from './util'
 
 /**
  * Germany: Bundesagentur für Arbeit Jobsuche. Public interface used by the
@@ -148,10 +149,7 @@ export const baJobsuche: SourceConnector = {
     const remoteOnly = q.workModes.length === 1 && q.workModes[0] === 'remote'
     const keywords =
       q.keywords.length > 0
-        ? [
-            ...q.keywords.slice(0, 3),
-            ...withLocalKeywords(q.keywords, ['DE']).slice(q.keywords.length)
-          ].slice(0, 5)
+        ? [...topTerms(q, 2, 3), ...localExtras(topTerms(q, 1, 2), ['DE'])].slice(0, 5)
         : ['']
     const seen = new Set<string>()
     for (const was of keywords) {
@@ -178,7 +176,7 @@ export const baJobsuche: SourceConnector = {
         if (!job || seen.has(job.sourceJobId)) continue
         seen.add(job.sourceJobId)
         if (internshipOnly) job.employmentType = 'internship'
-        if (matchesQuery(job, { ...q, keywords: [], countries: [] })) yield job
+        if (ctx.keep(job, { ...q, keywords: [], countries: [] })) yield job
       }
     }
   },
@@ -228,7 +226,7 @@ export const jobtech: SourceConnector = {
   covers: (countries) => countries.includes('SE'),
   async *search(q, ctx) {
     const params = new URLSearchParams({ limit: '100' })
-    if (q.keywords.length) params.set('q', q.keywords.slice(0, 6).join(' '))
+    if (q.keywords.length) params.set('q', topTerms(q, 1, 3).join(' '))
     if (q.since) params.set('published-after', q.since.toISOString().slice(0, 19))
     if (q.workModes.length === 1 && q.workModes[0] === 'remote') params.set('remote', 'true')
     const res = await ctx.fetchJson<{ hits?: JobTechHit[] }>(`${JOBTECH}?${params}`)
@@ -258,7 +256,7 @@ export const jobtech: SourceConnector = {
         },
         'manual'
       )
-      if (matchesQuery(job, { ...q, keywords: [], countries: [] })) yield job
+      if (ctx.keep(job, { ...q, keywords: [], countries: [] })) yield job
     }
   }
 }

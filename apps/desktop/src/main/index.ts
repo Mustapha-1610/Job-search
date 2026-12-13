@@ -7,6 +7,7 @@ import { createHandlers } from './ipc/handlers'
 import { registerIpc } from './ipc/register'
 import { databaseFile, migrationsFolder } from './paths'
 import { createLlmClient, type LlmClient } from './ai/client'
+import { createEmbedder, type Embedder } from './ai/embed'
 import { getSecret, setSecret } from './secrets'
 import { SearchService } from './search/service'
 import { ApplyService } from './apply/service'
@@ -140,7 +141,17 @@ app.whenReady().then(() => {
       .map(([id, s]) => userSourceConnector(id, s.config as unknown as UserSourceConfig))
   ]
 
-  const search = new SearchService({ repo, connectors, llm })
+  const embedder = (): Embedder | null => {
+    const settings = repo.getSettings()
+    if (!settings.ai || !settings.preRankModel) return null
+    return createEmbedder(
+      settings.ai,
+      getSecret(`apikey:${settings.ai.provider}`),
+      settings.preRankModel
+    )
+  }
+
+  const search = new SearchService({ repo, connectors, llm, embedder })
   const applyService = new ApplyService({
     repo,
     llm,

@@ -1,0 +1,38 @@
+name: Search funnel
+
+# Diagnostic: runs real searches with the filters a user picked and loosens one
+# filter at a time, to show where jobs are lost.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "apps/desktop/tests/live/funnel.live.test.ts"
+      - "apps/desktop/src/main/connectors/**"
+      - "apps/desktop/src/main/search/**"
+      - "apps/desktop/src/shared/jobTitles.ts"
+      - ".github/workflows/funnel.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  funnel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx vitest run -c vitest.live.config.mts tests/live/funnel.live.test.ts
+        working-directory: apps/desktop
+        env:
+          JF_FUNNEL: "1"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: funnel
+          path: apps/desktop/funnel*.md
+          if-no-files-found: ignore

@@ -2,7 +2,6 @@ import type { CompanyBoard, ConnectorContext, NormalizedJob, SourceConnector } f
 import {
   countryFor,
   finish,
-  matchesQuery,
   salaryText,
   stripHtml,
   toEmployment,
@@ -281,7 +280,7 @@ export function companyBoardsConnector(extraBoards: () => CompanyBoard[]): Sourc
           if (ctx.signal.aborted) return
           try {
             const rows = await FETCHERS[b.ats](b, ctx)
-            results.push(rows.map((r) => finish(r, 'assisted')).filter((j) => matchesQuery(j, q)))
+            results.push(rows.map((r) => finish(r, 'assisted')).filter((j) => ctx.keep(j, q)))
           } catch (err) {
             failures.push(`${b.company}: ${err instanceof Error ? err.message : String(err)}`)
           }

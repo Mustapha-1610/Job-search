@@ -79,6 +79,10 @@ export const contract = {
   'ai:hardware': channel<{ ramGb: number; cpu: string; recommendation: string }>()(z.undefined()),
   'ai:models': channel<string[]>()(z.string().max(300)),
   'ai:hasKey': channel<boolean>()(z.string().max(40)),
+  /** Asks the local Ollama server to download a model (used for the pre-rank embedding model). */
+  'ai:pullModel': channel<boolean>()(z.string().min(1).max(120)),
+  /** Embeds a short text with the pre-rank model to check it works; returns ms. */
+  'ai:testEmbed': channel<{ ms: number; dims: number }>()(z.string().min(1).max(120)),
   'ai:saveConfig': channel<AppSettings>()(
     z.object({
       ai: z.object({
@@ -155,6 +159,10 @@ export const contract = {
       company: z.string().max(200),
       description: z.string().max(50_000)
     })
+  ),
+  /** Scores hand-added jobs against every target now (model if connected, else keywords). */
+  'jobs:rankNow': channel<{ grade: string; score: number; target: string } | null>()(
+    z.number().int().positive()
   ),
 
   'apply:start': channel<{ queued: number[]; skipped: { jobId: number; reason: string }[] }>()(

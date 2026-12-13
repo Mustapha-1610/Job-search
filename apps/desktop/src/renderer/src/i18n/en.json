@@ -11,7 +11,8 @@
     "applications": "Applications",
     "sources": "Sources",
     "profile": "Profile",
-    "settings": "Settings"
+    "settings": "Settings",
+    "external": "LinkedIn & Indeed"
   },
   "top": {
     "searching": "Searching…",
@@ -120,7 +121,29 @@
       "done": "Done",
       "cancelled": "Cancelled",
       "failed": "Failed"
-    }
+    },
+    "addCountry": "Type a country to add it",
+    "foundTotal_one": "{{count}} job found ({{fresh}} new)",
+    "foundTotal_other": "{{count}} jobs found ({{fresh}} new)",
+    "droppedSummary": "Your filters left out {{count}} more jobs from these sources: {{list}}.",
+    "droppedBy": "{{count}} by {{filter}}",
+    "drop": {
+      "date": "posting date",
+      "country": "country",
+      "workMode": "work mode",
+      "employment": "employment type",
+      "excluded": "excluded words",
+      "keywords": "job title"
+    },
+    "dropTip": {
+      "employment": "Most remote jobs are listed as full-time; try leaving employment type empty.",
+      "date": "Try a longer \"Posted within\" window.",
+      "workMode": "Try adding more work modes."
+    },
+    "preRanking": "Comparing jobs with your CV…",
+    "preRankFailed": "Quick pre-ranking failed ({{error}}); the model grades every job instead.",
+    "preRankSkipped_one": "{{count}} job was clearly unrelated to your CV and got a quick keyword score instead of a model grade.",
+    "preRankSkipped_other": "{{count}} jobs were clearly unrelated to your CV and got a quick keyword score instead of a model grade."
   },
   "results": {
     "title": "Results",
@@ -300,7 +323,9 @@
       "user": "Added by you"
     },
     "report": "Report a problem with {{name}}",
-    "lastFailed": "Last search failed: {{message}}"
+    "lastFailed": "Last search failed: {{message}}",
+    "saveAndRank": "Save and rank",
+    "rankedResult": "\"{{title}}\" got grade {{grade}} for {{target}}. It's in Saved; open it there to prepare the application."
   },
   "platform": {
     "verdict": {
@@ -421,7 +446,9 @@
     "exclude": "Exclude words",
     "excludePlaceholder": "e.g. senior, lead",
     "cv": "CV",
-    "noCv": "No CV"
+    "noCv": "No CV",
+    "labelHint": "Pick a standard title so the app searches the words job sites use. You can still type your own.",
+    "related": "Also search:"
   },
   "model": {
     "title": "AI model",
@@ -532,5 +559,86 @@
       "title": "Nothing is sent without you",
       "body": "When you click Apply, the app tailors your CV and writes the letter, then checks for invented facts. With review on, you approve each application before it goes out."
     }
+  },
+  "picker": {
+    "custom": "Use \"{{text}}\" as typed",
+    "dialCode": "Country code",
+    "phonePlaceholder": "333 123 4567",
+    "phoneCheck": "This doesn't look like a full number for {{dial}}. Check the country code.",
+    "phoneNumber": "Phone number"
+  },
+  "lists": {
+    "level": {
+      "Native": "Native",
+      "C2": "C2, proficient",
+      "C1": "C1, advanced",
+      "B2": "B2, upper intermediate",
+      "B1": "B1, intermediate",
+      "A2": "A2, elementary",
+      "A1": "A1, beginner"
+    },
+    "notice": {
+      "none": "None, available now",
+      "w1": "1 week",
+      "w2": "2 weeks",
+      "m1": "1 month",
+      "m2": "2 months",
+      "m3": "3 months"
+    },
+    "start": {
+      "now": "Immediately",
+      "w2": "In 2 weeks",
+      "m1": "In 1 month",
+      "m2": "In 2 months"
+    },
+    "salary": {
+      "negotiable": "Negotiable"
+    },
+    "link": {
+      "portfolio": "Portfolio",
+      "website": "Personal website"
+    },
+    "question": {
+      "sponsorship": "Will you now or in the future require visa sponsorship?",
+      "authorized": "Are you legally authorized to work in this country?",
+      "relocate": "Are you willing to relocate?",
+      "remote": "Are you able to work remotely?",
+      "start": "When can you start?",
+      "notice": "What is your notice period?",
+      "salary": "What are your salary expectations?",
+      "experience": "How many years of relevant experience do you have?",
+      "english": "What is your level of English?",
+      "french": "What is your level of French?",
+      "italian": "What is your level of Italian?",
+      "licence": "Do you have a driving licence?",
+      "hours": "How many hours per week can you work?",
+      "why": "Why do you want to work here?"
+    }
+  },
+  "external": {
+    "title": "LinkedIn, Indeed and Google Jobs",
+    "subtitle": "These sites don't allow apps to read their listings, so you browse them yourself. The app opens your search there, then ranks and prepares any job you paste back.",
+    "searchTitle": "Open your search",
+    "searchHint": "Opens in your browser with these filters already set.",
+    "jobTitle": "Search for",
+    "country": "Country",
+    "open": "Open {{site}}"
+  },
+  "prerank": {
+    "title": "Fast pre-ranking",
+    "hint": "A small embedding model compares every job with your CV in seconds. Your main model then grades only the jobs above the cut-off; the rest keep a quick keyword score.",
+    "model": "Embedding model",
+    "modelHint": "With Ollama, embeddinggemma (0.6 GB, 100+ languages) is a good choice. Leave empty to grade every plausible job with the main model.",
+    "off": "Off",
+    "installed": "installed",
+    "pull": "Download",
+    "pulled": "{{model}} is downloaded.",
+    "test": "Test",
+    "ok": "Works: {{ms}} ms, {{dims}} dimensions.",
+    "strictness": "Cut-off: {{value}}",
+    "strictnessHint": "Lower sends more jobs to your main model (slower, misses less). Higher grades only close matches.",
+    "loose": "More jobs",
+    "strict": "Only close matches",
+    "turnOff": "Turn off"
   }
 }

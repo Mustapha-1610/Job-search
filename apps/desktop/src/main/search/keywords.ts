@@ -1,8 +1,22 @@
 import type { JobTarget } from '@shared/types'
+import { findTitle } from '@shared/jobTitles'
 
-/** Keywords to search for a target: its keywords, or its label when it has none. */
+/**
+ * Keywords to search for a target: its own keywords (or its label), plus the
+ * words job sites use for it when the label is a standard title.
+ */
 export function targetKeywords(t: JobTarget): string[] {
-  return t.keywords.length > 0 ? t.keywords : [t.label]
+  const own = t.keywords.length > 0 ? t.keywords : [t.label]
+  // The label and any keyword that is itself a standard title ("Backend developer"
+  // added from the related titles) bring the words sites use for them.
+  const terms = [t.label, ...t.keywords].flatMap((k) => findTitle(k)?.terms ?? [])
+  const seen = new Set<string>()
+  return [...own, ...terms].filter((k) => {
+    const key = k.trim().toLowerCase()
+    if (!key || seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 
 /** Cheap pre-filter: does the job plausibly match the target? */
@@ -229,4 +243,10 @@ export function withLocalKeywords(keywords: string[], countries: string[]): stri
     langs.flatMap((l) => LOCAL_WORDS[f]?.[l]?.slice(0, 1) ?? [])
   )
   return [...new Set([...keywords, ...extra])]
+}
+
+/** Only the local-language words withLocalKeywords would add to these keywords. */
+export function localExtras(keywords: string[], countries: string[]): string[] {
+  const lower = keywords.map((k) => k.toLowerCase())
+  return withLocalKeywords(keywords, countries).filter((k) => !lower.includes(k.toLowerCase()))
 }

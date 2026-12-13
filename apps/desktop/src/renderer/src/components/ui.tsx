@@ -123,11 +123,13 @@ export function Field({
   className?: string
 }) {
   return (
-    <label className={cn('flex flex-col gap-1.5', className)}>
-      <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{label}</span>
-      {children}
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      <label className="flex flex-col gap-1.5">
+        <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{label}</span>
+        {children}
+      </label>
       {hint && <span className="text-xs text-slate-500 dark:text-slate-400">{hint}</span>}
-    </label>
+    </div>
   )
 }
 

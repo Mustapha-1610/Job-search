@@ -143,7 +143,15 @@
     "preRanking": "Comparing jobs with your CV…",
     "preRankFailed": "Quick pre-ranking failed ({{error}}); the model grades every job instead.",
     "preRankSkipped_one": "{{count}} job was clearly unrelated to your CV and got a quick keyword score instead of a model grade.",
-    "preRankSkipped_other": "{{count}} jobs were clearly unrelated to your CV and got a quick keyword score instead of a model grade."
+    "preRankSkipped_other": "{{count}} jobs were clearly unrelated to your CV and got a quick keyword score instead of a model grade.",
+    "modelOffline": {
+      "title": "{{provider}} isn't running, so ranking is waiting",
+      "notInstalled": "The app couldn't find {{provider}} on this computer to start it. Install or open {{provider}}, then press Retry.",
+      "noAnswer": "The app started {{provider}}, but it didn't answer at {{url}} within a minute. Open {{provider}} yourself (or run \"ollama serve\"), then press Retry.",
+      "notStartable": "Nothing answers at {{url}}. Start {{provider}}'s server, then press Retry.",
+      "stillDown": "Still no answer. Check that the server is running, then try again.",
+      "retry": "Retry"
+    }
   },
   "results": {
     "title": "Results",

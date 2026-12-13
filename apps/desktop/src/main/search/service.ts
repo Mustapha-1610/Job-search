@@ -1,12 +1,21 @@
 import { createHash } from 'node:crypto'
 import { findTitle } from '@shared/jobTitles'
-import type { Cv, Job, JobTarget, SearchFilters, SearchStatus, SourceProgress } from '@shared/types'
+import type {
+  AiSettings,
+  Cv,
+  Job,
+  JobTarget,
+  SearchFilters,
+  SearchStatus,
+  SourceProgress
+} from '@shared/types'
 import { MAX_COUNTRIES } from '@shared/types'
 import type { Repo } from '../db/repo'
 import type { LlmClient } from '../ai/client'
 import { cosineSimilarity, thresholdFor, type Embedder } from '../ai/embed'
 import { contentToText } from '../cv/latex'
 import { gradeFor, rankJob } from '../ai/tasks'
+import { ensureLocalServer, ModelOfflineError } from '../ai/local-server'
 import { KEYWORD_SCORE_VERSION, RANK_PROMPT_VERSION } from '../prompts'
 import { boardFromUrl } from '../connectors/ats'
 import { createContext } from '../connectors/registry'
@@ -74,6 +83,8 @@ export interface SearchDeps {
   repo: Repo
   connectors: () => SourceConnector[]
   llm: () => LlmClient | null
+  /** Starts or checks the local model server; tests replace it. */
+  ensureModel?: (ai: AiSettings) => Promise<void>
   /** Optional embedding model that pre-scores jobs before the main model grades them. */
   embedder?: () => Embedder | null
   fetchImpl?: typeof fetch
@@ -107,6 +118,27 @@ export class SearchService {
 
   setRankingPaused(paused: boolean): void {
     this.rankPaused = paused
+  }
+
+  private goOffline(err: ModelOfflineError): void {
+    this.status.modelOffline = { provider: err.provider, baseUrl: err.baseUrl, reason: err.reason }
+  }
+
+  /**
+   * Retry button while ranking waits for the model: starts or checks the local
+   * server again and lets ranking continue when it answers.
+   */
+  async retryModel(): Promise<boolean> {
+    const ai = this.deps.repo.getSettings().ai
+    if (!ai) return false
+    try {
+      await (this.deps.ensureModel ?? ensureLocalServer)(ai)
+      delete this.status.modelOffline
+      return true
+    } catch (err) {
+      if (err instanceof ModelOfflineError) this.goOffline(err)
+      return false
+    }
   }
 
   /** Starts a search in the background and returns its run id. */
@@ -233,6 +265,22 @@ export class SearchService {
         work.push({ jobId: job.id, target: t, useModel })
       }
     }
+    // Start a local model server (Ollama) before the pre-rank and the model need it.
+    const ai = repo.getSettings().ai
+    if (ai && work.some((w) => w.useModel)) {
+      for (;;) {
+        try {
+          await (this.deps.ensureModel ?? ensureLocalServer)(ai)
+          break
+        } catch (err) {
+          if (!(err instanceof ModelOfflineError)) break
+          this.goOffline(err)
+          while (this.status.modelOffline && !signal.aborted)
+            await new Promise((r) => setTimeout(r, 300))
+          if (signal.aborted) return
+        }
+      }
+    }
     await this.preRank(work, jobs, signal)
     // Keyword scores are instant, so do them first; then the model works through
     // the rest, closest matches first.
@@ -267,11 +315,22 @@ export class SearchService {
           // Keep the summary; ranking still works on the title.
         }
       }
-      try {
-        await this.scoreJob(job, item.target, item.useModel ? llm : null, cvs, signal)
-      } catch (err) {
-        if (signal.aborted) return
-        this.status.message = err instanceof Error ? err.message : String(err)
+      for (;;) {
+        try {
+          await this.scoreJob(job, item.target, item.useModel ? llm : null, cvs, signal)
+        } catch (err) {
+          if (signal.aborted) return
+          if (err instanceof ModelOfflineError) {
+            // Wait for the user to start the model (Retry), then score this job again.
+            this.goOffline(err)
+            while (this.status.modelOffline && !signal.aborted)
+              await new Promise((r) => setTimeout(r, 300))
+            if (signal.aborted) return
+            continue
+          }
+          this.status.message = err instanceof Error ? err.message : String(err)
+        }
+        break
       }
       this.status.ranked++
     }

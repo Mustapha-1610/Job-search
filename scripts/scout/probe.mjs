@@ -3,7 +3,8 @@ import { writeFileSync } from 'node:fs'
 import list from './candidates.mjs'
 const extra = process.argv[2] ? (await import(process.argv[2])).default : []
 const UA = 'JobFinder/0.3 (desktop job search app; +https://github.com/Mustapha-1610/job-search)'
-function jsonFirst(body) { try { const d = JSON.parse(body); const arr = Array.isArray(d) ? d : Object.values(d).find(Array.isArray) ?? (d.data && Object.values(d.data).find(Array.isArray)); return JSON.stringify({ keys: Array.isArray(d) ? 'array' : Object.keys(d).slice(0, 20), first: arr?.[0] ?? arr?.[1] }).slice(0, 3500) } catch { return '' } }
+function jsonFirst(body) { try { const d = JSON.parse(body); const arr = Array.isArray(d) ? d : Object.values(d).find(Array.isArray) ?? (d.data && Object.values(d.data).find(Array.isArray)); const cut = (o, n = 0) => Array.isArray(o) ? o.slice(0, 2).map((x) => cut(x, n + 1)) : o && typeof o === 'object' ? (n > 3 ? '{…}' : Object.fromEntries(Object.entries(o).slice(0, 40).map(([k, v]) => [k, cut(v, n + 1)]))) : typeof o === 'string' ? o.slice(0, 90) : o
+    return JSON.stringify({ keys: Array.isArray(d) ? 'array' : Object.keys(d).slice(0, 20), meta: Array.isArray(d) ? null : cut(Object.fromEntries(Object.entries(d).filter(([, v]) => !Array.isArray(v)))), first: cut(arr?.[0] ?? arr?.[1]) }).slice(0, 6000) } catch { return '' } }
 async function get(url) {
   const t0 = Date.now()
   try {

@@ -1,0 +1,21 @@
+name: Scout job sources
+on:
+  push:
+    branches: [claude/project-thread-d006gx]
+    paths: ["scripts/scout/**", ".github/workflows/scout.yml"]
+permissions:
+  contents: read
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/scout/probe.mjs ${{ hashFiles('scripts/scout/extra.mjs') != '' && './extra.mjs' || '' }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: scout-results
+          path: scout-results.json

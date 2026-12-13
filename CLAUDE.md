@@ -451,6 +451,19 @@ tracking, email follow-ups, optional separate writing model.
 - UI strings: `src/renderer/src/i18n/{en,fr}.json`; ESLint
   `i18next/no-literal-string` fails on JSX text.
 
+## Implementation notes (sources, Dec 2026)
+- About 60 keyless sources. Simple RSS/Atom boards are one row in
+  `src/main/connectors/feeds.ts` (engine in `feed.ts`); JSON APIs live in `apis.ts`;
+  Workable's public job search is in `aggregators.ts`. Niche boards set `relevant()` so
+  they only run for matching targets, and `covers()` limits national boards to their countries.
+- Company hiring pages: `data/companies.json` (about 2,600 boards with job counts per
+  country) is rebuilt by the "Board census" workflow from the curated list,
+  `data/board-candidates.json` and SmartRecruiters discovery. A search reads at most
+  400 boards, picked by job counts in the chosen countries (`pickBoards`).
+- Sources page groups sources by region/niche (`src/shared/source-sections.ts`), with a
+  country filter and bulk on/off (`sources:toggleMany`).
+- Sites checked and rejected, with reasons, are listed in `docs/sources/README.md`.
+
 ---
 
 ## 7. Writing engine: CV review, tailoring, cover letters, humanizer

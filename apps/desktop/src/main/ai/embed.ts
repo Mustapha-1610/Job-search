@@ -61,13 +61,15 @@ export function createEmbedder(
 }
 
 /**
- * Similarity threshold for a strictness of 0 to 100. Cosine similarity between
- * a CV and an ad sits roughly between 0.15 (unrelated) and 0.7 (close match)
- * for the suggested models; 50 keeps everything that is plausibly related.
+ * Similarity threshold for a strictness of 0 to 100. Calibrated on 232 live
+ * remote jobs against the two fixture CVs (workflow "Pre-rank calibration",
+ * Dec 2026). With embeddinggemma, 50 gives 0.30: it keeps about 95% of jobs
+ * with a related title and skips about half of the rest. qwen3-embedding
+ * scores about 0.02 higher, so the same setting is a little looser there.
  */
 export function thresholdFor(strictness: number): number {
   const s = Math.min(100, Math.max(0, strictness)) / 100
-  return 0.2 + s * 0.3
+  return 0.22 + s * 0.16
 }
 
 export { cosineSimilarity }

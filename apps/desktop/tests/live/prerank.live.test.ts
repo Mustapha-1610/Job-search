@@ -101,7 +101,7 @@ describe.runIf(MODEL)('embedding pre-rank calibration', () => {
         ''
       )
       lines.push('| strictness | threshold | related kept | other kept |', '|---|---|---|---|')
-      for (const st of [0, 25, 50, 75, 100]) {
+      for (const st of [0, 25, 40, 50, 60, 75, 100]) {
         const th = thresholdFor(st)
         lines.push(
           `| ${st} | ${th.toFixed(3)} | ${rel.filter((x) => x >= th).length}/${rel.length} | ${un.filter((x) => x >= th).length}/${un.length} |`

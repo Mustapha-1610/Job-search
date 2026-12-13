@@ -15,7 +15,7 @@ async function get(url) {
   } catch (e) { return { url, error: String(e.cause?.code ?? e.message ?? e) } }
 }
 const out = []
-const all = [...list, ...extra]
+const all = process.env.ONLY_EXTRA ? extra : [...list, ...extra]
 let i = 0
 async function worker() {
   while (i < all.length) {
@@ -29,4 +29,7 @@ async function worker() {
 }
 await Promise.all(Array.from({ length: 8 }, worker))
 writeFileSync('scout-results.json', JSON.stringify(out, null, 1))
+const { gzipSync } = await import('node:zlib')
+const b64 = gzipSync(JSON.stringify(out)).toString('base64')
+for (let k = 0; k < b64.length; k += 8000) console.log('B64:' + b64.slice(k, k + 8000))
 for (const r of out) console.log(r.id.padEnd(22), r.results.map((x) => x.error ? `ERR ${x.error}` : `${x.status} ${x.looks} ${x.bytes}b items=${x.items}`).join(' | '))

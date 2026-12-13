@@ -8,6 +8,8 @@ import {
   toWorkMode,
   isoDate
 } from './util'
+import { XMLParser } from 'fast-xml-parser'
+import { parseFeed } from './feed'
 import companies from '../../../data/companies.json'
 
 export const COMPANY_BOARDS = companies as CompanyBoard[]
@@ -244,20 +246,130 @@ const recruitee: Fetcher = async (b, ctx) => {
   })
 }
 
+const personioXml = new XMLParser({ ignoreAttributes: true, parseTagValue: false })
+
+/** Personio: public XML feed of a company's open positions. */
+const personio: Fetcher = async (b, ctx) => {
+  const xml = await ctx.fetchText(`https://${b.slug}.jobs.personio.de/xml?language=en`)
+  const doc = personioXml.parse(xml) as {
+    'workzag-jobs'?: { position?: PersonioPosition | PersonioPosition[] }
+  }
+  const raw = doc['workzag-jobs']?.position ?? []
+  const rows = Array.isArray(raw) ? raw : [raw]
+  return rows.map((j) => {
+    const offices = [j.office, ...[j.additionalOffices?.office ?? []].flat()].filter(
+      (x): x is string => typeof x === 'string' && !!x
+    )
+    const loc = offices.join(', ')
+    const descs = [j.jobDescriptions?.jobDescription ?? []].flat()
+    const description = descs
+      .map((d) => `${d.name ?? ''}\n${stripHtml(String(d.value ?? ''))}`)
+      .join('\n\n')
+    const workMode = toWorkMode(`${loc} ${j.name}`)
+    const url = `https://${b.slug}.jobs.personio.de/job/${j.id}`
+    return {
+      sourceId: 'boards',
+      sourceJobId: `personio:${b.slug}:${j.id}`,
+      url,
+      applyUrl: url,
+      company: j.subcompany || b.company,
+      title: String(j.name ?? ''),
+      country: countryFor(null, loc, workMode) || (b.countries.length === 1 ? b.countries[0]! : ''),
+      city: loc,
+      workMode,
+      employmentType: toEmployment(`${j.employmentType ?? ''} ${j.schedule ?? ''}`),
+      postedAt: isoDate(j.createdAt),
+      salaryText: '',
+      description
+    }
+  })
+}
+
+interface PersonioPosition {
+  id: string
+  subcompany?: string
+  office?: string
+  additionalOffices?: { office?: string | string[] }
+  name?: string
+  employmentType?: string
+  schedule?: string
+  createdAt?: string
+  jobDescriptions?: {
+    jobDescription?: { name?: string; value?: string } | { name?: string; value?: string }[]
+  }
+}
+
+/** Teamtailor: every career site publishes /jobs.rss with locations and remote status. */
+const teamtailor: Fetcher = async (b, ctx) => {
+  const items = parseFeed(await ctx.fetchText(`https://${b.slug}.teamtailor.com/jobs.rss`))
+  return items.map((it) => {
+    const loc = it.fields['tt:locations'] ?? it.fields.location ?? ''
+    const remote = it.fields.remoteStatus ?? it.fields['tt:remoteStatus'] ?? ''
+    const workMode = /fully|remote/i.test(remote)
+      ? 'remote'
+      : /hybrid/i.test(remote)
+        ? 'hybrid'
+        : toWorkMode(loc)
+    return {
+      sourceId: 'boards',
+      sourceJobId: `teamtailor:${b.slug}:${it.guid || it.link}`,
+      url: it.link,
+      applyUrl: it.link,
+      company: b.company,
+      title: it.title,
+      country: countryFor(null, loc, workMode) || (b.countries.length === 1 ? b.countries[0]! : ''),
+      city: loc,
+      workMode,
+      employmentType: toEmployment(it.title),
+      postedAt: it.published,
+      salaryText: '',
+      description: stripHtml(it.description)
+    }
+  })
+}
+
 export const FETCHERS: Record<CompanyBoard['ats'], Fetcher> = {
   greenhouse,
   lever,
   ashby,
   smartrecruiters,
   workable,
-  recruitee
+  recruitee,
+  personio,
+  teamtailor
+}
+
+/** At most this many company boards are read per search, the best matches for the countries first. */
+export const MAX_BOARDS_PER_SEARCH = 400
+
+/** Boards to read for a search: those hiring in the chosen countries, most jobs there first. */
+export function pickBoards(
+  all: CompanyBoard[],
+  q: { countries: string[]; workModes: string[] }
+): CompanyBoard[] {
+  const wantRemote = q.workModes.includes('remote') || q.countries.includes('REMOTE')
+  const score = (b: CompanyBoard): number => {
+    if (q.countries.length === 0) return 1
+    let s = 0
+    for (const c of q.countries) {
+      if (b.countries.includes(c)) s += b.counts?.[c] ?? 1
+    }
+    if (wantRemote && b.countries.includes('REMOTE')) s += b.counts?.REMOTE ?? 1
+    return s
+  }
+  return all
+    .map((b) => ({ b, s: score(b) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, MAX_BOARDS_PER_SEARCH)
+    .map((x) => x.b)
 }
 
 /** One connector that searches the curated company boards for the chosen countries. */
 export function companyBoardsConnector(extraBoards: () => CompanyBoard[]): SourceConnector {
   return {
     id: 'boards',
-    name: 'Company hiring pages (Greenhouse, Lever, Ashby, …)',
+    name: 'Company hiring pages (Greenhouse, Lever, Ashby, Personio, Teamtailor, …)',
     homepage: '',
     kind: 'ats',
     regions: 'global',
@@ -266,15 +378,16 @@ export function companyBoardsConnector(extraBoards: () => CompanyBoard[]): Sourc
     covers: () => true,
     async *search(q, ctx) {
       const all = [...COMPANY_BOARDS, ...extraBoards()]
-      const boards = all.filter(
-        (b) =>
-          q.countries.length === 0 ||
-          b.countries.some((c) => q.countries.includes(c)) ||
-          (b.countries.includes('REMOTE') && q.workModes.includes('remote'))
-      )
+      const boards = pickBoards(all, q)
+      ctx.log(`Reading ${boards.length} company hiring pages`)
       const queue = [...boards]
       const results: NormalizedJob[][] = []
       const failures: string[] = []
+      let wake: (() => void) | null = null
+      const notify = (): void => {
+        wake?.()
+        wake = null
+      }
       const worker = async (): Promise<void> => {
         for (let b = queue.shift(); b; b = queue.shift()) {
           if (ctx.signal.aborted) return
@@ -284,12 +397,26 @@ export function companyBoardsConnector(extraBoards: () => CompanyBoard[]): Sourc
           } catch (err) {
             failures.push(`${b.company}: ${err instanceof Error ? err.message : String(err)}`)
           }
+          notify()
         }
       }
-      await Promise.all(Array.from({ length: 6 }, worker))
+      let running = true
+      const all12 = Promise.all(Array.from({ length: 12 }, worker)).then(() => {
+        running = false
+        notify()
+      })
+      // Hand jobs over as each board answers, so results appear while the rest load.
+      while (running || results.length) {
+        const batch = results.shift()
+        if (batch) {
+          yield* batch
+          continue
+        }
+        await new Promise<void>((r) => (wake = r))
+      }
+      await all12
       if (failures.length)
         ctx.log(`${failures.length} company boards failed: ${failures.slice(0, 3).join('; ')}`)
-      for (const batch of results) yield* batch
     }
   }
 }

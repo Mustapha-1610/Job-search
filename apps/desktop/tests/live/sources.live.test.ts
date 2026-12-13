@@ -25,7 +25,23 @@ const query = (countries: string[]): SearchQuery => ({
 const ctx = () => createContext(AbortSignal.timeout(240_000), (m) => console.log(m))
 
 describe.skipIf(process.env.JF_RECORD)('live sources', () => {
-  for (const country of ['IT', 'FR', 'BE', 'US', 'DE', 'SE']) {
+  for (const country of [
+    'IT',
+    'FR',
+    'BE',
+    'US',
+    'DE',
+    'SE',
+    'GB',
+    'ES',
+    'PL',
+    'NL',
+    'PT',
+    'CH',
+    'NO',
+    'CA',
+    'BR'
+  ]) {
     it(`returns jobs for ${country} without keys`, { timeout: 300_000 }, async () => {
       const counts: Record<string, number> = {}
       for (const c of builtInConnectors(() => []).filter((c) => c.covers([country]))) {
@@ -62,9 +78,12 @@ describe.skipIf(process.env.JF_RECORD)('live sources', () => {
         }
       }
     }
-    await Promise.all(Array.from({ length: 6 }, worker))
+    await Promise.all(Array.from({ length: 24 }, worker))
     writeFileSync('live-bad-boards.json', JSON.stringify(bad, null, 2))
-    console.log(`${COMPANY_BOARDS.length - bad.length}/${COMPANY_BOARDS.length} boards answer`, bad)
+    console.log(
+      `${COMPANY_BOARDS.length - bad.length}/${COMPANY_BOARDS.length} boards answer`,
+      bad.slice(0, 50)
+    )
     expect(bad.length).toBeLessThan(COMPANY_BOARDS.length)
   })
 })

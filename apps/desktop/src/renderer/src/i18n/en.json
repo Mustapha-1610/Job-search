@@ -320,12 +320,42 @@
       "public_service": "Public services",
       "remote_feed": "Remote boards",
       "ats": "Company career sites",
-      "user": "Added by you"
+      "user": "Added by you",
+      "job_board": "Job boards"
     },
     "report": "Report a problem with {{name}}",
     "lastFailed": "Last search failed: {{message}}",
     "saveAndRank": "Save and rank",
-    "rankedResult": "\"{{title}}\" got grade {{grade}} for {{target}}. It's in Saved; open it there to prepare the application."
+    "rankedResult": "\"{{title}}\" got grade {{grade}} for {{target}}. It's in Saved; open it there to prepare the application.",
+    "section": {
+      "remote": "Remote worldwide",
+      "europe": "Europe",
+      "americas": "Americas",
+      "other": "Other regions",
+      "niche": "Tech, design and niche boards",
+      "internships": "Internships and graduate jobs",
+      "companies": "Company hiring pages",
+      "user": "Added by you"
+    },
+    "tag": {
+      "tech": "Tech",
+      "internships": "Internships",
+      "graduates": "Graduates",
+      "startups": "Startups",
+      "design": "Design",
+      "impact": "Impact",
+      "public_sector": "Public sector",
+      "aggregator": "Many companies"
+    },
+    "filterPlaceholder": "Find a source",
+    "anyCountry": "Any country",
+    "countryFilter": "Show sources for a country",
+    "allOn": "Turn all on",
+    "allOff": "Turn all off",
+    "count": "{{on}} of {{total}} on",
+    "summary": "{{count}} sources, {{on}} turned on",
+    "none": "No source matches.",
+    "lastFound": "{{count}} jobs last search"
   },
   "platform": {
     "verdict": {

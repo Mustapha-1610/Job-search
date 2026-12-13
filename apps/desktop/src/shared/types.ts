@@ -341,12 +341,25 @@ export interface ApplicationWithJob extends Application {
   job: Job
 }
 
+export type SourceKind = 'public_service' | 'remote_feed' | 'job_board' | 'ats' | 'user'
+export type SourceTag =
+  | 'tech'
+  | 'internships'
+  | 'graduates'
+  | 'startups'
+  | 'design'
+  | 'impact'
+  | 'public_sector'
+  | 'aggregator'
+
 export interface SourceInfo {
   id: string
   name: string
   homepage: string
-  kind: 'public_service' | 'remote_feed' | 'ats' | 'user'
+  kind: SourceKind
   regions: string[] | 'global'
+  /** Niches the source specialises in (tech, internships, ...). */
+  tags?: SourceTag[]
   applyMode: ApplyMode
   enabled: boolean
   credit: string

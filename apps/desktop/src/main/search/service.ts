@@ -132,7 +132,10 @@ export class SearchService {
     const states = repo.sourceStates()
     const connectors = this.deps
       .connectors()
-      .filter((c) => states.get(c.id)?.enabled !== false && c.covers(q.countries))
+      .filter(
+        (c) =>
+          states.get(c.id)?.enabled !== false && c.covers(q.countries) && (c.relevant?.(q) ?? true)
+      )
     this.status.sources = connectors.map<SourceProgress>((c) => ({
       sourceId: c.id,
       name: c.name,

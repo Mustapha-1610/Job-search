@@ -3,6 +3,9 @@ import { companyBoardsConnector } from './boards'
 import { eures } from './eures'
 import { baJobsuche, jobtech } from './national'
 import { himalayas, jobicy, remoteok, remotive } from './remote'
+import { feedConnectors } from './feeds'
+import { apiConnectors } from './apis'
+import { workableSearch } from './aggregators'
 import type { CompanyBoard, ConnectorContext, SourceConnector } from './types'
 import type { DropReason } from '@shared/types'
 import { explainQuery } from './util'
@@ -16,6 +19,9 @@ export function builtInConnectors(extraBoards: () => CompanyBoard[]): SourceConn
     himalayas,
     jobicy,
     remoteok,
+    ...apiConnectors(),
+    ...feedConnectors(),
+    workableSearch,
     companyBoardsConnector(extraBoards)
   ]
 }
@@ -27,9 +33,24 @@ export function toSourceInfo(c: SourceConnector, enabled: boolean): SourceInfo {
     homepage: c.homepage,
     kind: c.kind,
     regions: c.regions,
+    tags: c.tags,
     applyMode: c.applyMode,
     enabled,
     credit: c.credit
+  }
+}
+
+/** Decodes a body in the charset the server or the XML declaration names (some feeds are Latin-1). */
+async function decodeBody(res: Response): Promise<string> {
+  const bytes = new Uint8Array(await res.arrayBuffer())
+  const header = res.headers.get('content-type')?.match(/charset=["']?([\w-]+)/i)?.[1]
+  const head = new TextDecoder('ascii').decode(bytes.slice(0, 200))
+  const declared = head.match(/<\?xml[^>]*encoding=["']([\w-]+)["']/i)?.[1]
+  const charset = (header ?? declared ?? 'utf-8').toLowerCase()
+  try {
+    return new TextDecoder(charset).decode(bytes)
+  } catch {
+    return new TextDecoder('utf-8').decode(bytes)
   }
 }
 
@@ -76,6 +97,6 @@ export function createContext(
     },
     fetchJson: async <T>(url: string, init?: RequestInit) =>
       (await (await request(url, init)).json()) as T,
-    fetchText: async (url, init) => (await request(url, init)).text()
+    fetchText: async (url, init) => decodeBody(await request(url, init))
   }
 }

@@ -320,12 +320,42 @@
       "public_service": "Services publics",
       "remote_feed": "Sites de télétravail",
       "ats": "Sites carrières d'entreprises",
-      "user": "Ajoutées par vous"
+      "user": "Ajoutées par vous",
+      "job_board": "Sites d'emploi"
     },
     "report": "Signaler un problème avec {{name}}",
     "lastFailed": "La dernière recherche a échoué : {{message}}",
     "saveAndRank": "Enregistrer et classer",
-    "rankedResult": "« {{title}} » a obtenu la note {{grade}} pour {{target}}. L'offre est dans Enregistrées ; ouvrez-la pour préparer la candidature."
+    "rankedResult": "« {{title}} » a obtenu la note {{grade}} pour {{target}}. L'offre est dans Enregistrées ; ouvrez-la pour préparer la candidature.",
+    "section": {
+      "remote": "Télétravail, monde entier",
+      "europe": "Europe",
+      "americas": "Amériques",
+      "other": "Autres régions",
+      "niche": "Sites tech, design et spécialisés",
+      "internships": "Stages et premiers emplois",
+      "companies": "Pages carrières d'entreprises",
+      "user": "Ajoutées par vous"
+    },
+    "tag": {
+      "tech": "Tech",
+      "internships": "Stages",
+      "graduates": "Jeunes diplômés",
+      "startups": "Startups",
+      "design": "Design",
+      "impact": "Impact",
+      "public_sector": "Secteur public",
+      "aggregator": "Plusieurs entreprises"
+    },
+    "filterPlaceholder": "Chercher une source",
+    "anyCountry": "Tous les pays",
+    "countryFilter": "Afficher les sources pour un pays",
+    "allOn": "Tout activer",
+    "allOff": "Tout désactiver",
+    "count": "{{on}} sur {{total}} activées",
+    "summary": "{{count}} sources, {{on}} activées",
+    "none": "Aucune source ne correspond.",
+    "lastFound": "{{count}} offres à la dernière recherche"
   },
   "platform": {
     "verdict": {

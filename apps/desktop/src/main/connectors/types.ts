@@ -1,4 +1,6 @@
 import type {
+  SourceKind,
+  SourceTag,
   ApplyMode,
   AtsType,
   EmploymentType,
@@ -42,14 +44,17 @@ export interface SourceConnector {
   id: string
   name: string
   homepage: string
-  kind: 'public_service' | 'remote_feed' | 'ats'
+  kind: Exclude<SourceKind, 'user'>
   regions: string[] | 'global'
+  tags?: SourceTag[]
   /** Default apply mode for jobs from this source when the apply URL is not a known ATS. */
   applyMode: ApplyMode
   /** Text shown on every job card, as the source's terms require. */
   credit: string
   /** Whether this connector has anything to search for these countries. */
   covers(countries: string[]): boolean
+  /** Whether the source has anything for these job targets (niche boards skip other searches). */
+  relevant?(q: SearchQuery): boolean
   search(q: SearchQuery, ctx: ConnectorContext): AsyncGenerator<NormalizedJob>
   /**
    * Full ad text for sources whose search answer only has a summary. Called before
@@ -62,11 +67,20 @@ export interface CompanyBoard {
   company: string
   ats: Extract<
     AtsType,
-    'greenhouse' | 'lever' | 'ashby' | 'smartrecruiters' | 'workable' | 'recruitee'
+    | 'greenhouse'
+    | 'lever'
+    | 'ashby'
+    | 'smartrecruiters'
+    | 'workable'
+    | 'recruitee'
+    | 'personio'
+    | 'teamtailor'
   >
   slug: string
   countries: string[] // where they hire; "REMOTE" for remote-friendly
   sectors: string[]
+  /** Open jobs per country at the last census (REMOTE for remote roles), to pick boards first. */
+  counts?: Record<string, number>
 }
 
 export type { EmploymentType, WorkMode }

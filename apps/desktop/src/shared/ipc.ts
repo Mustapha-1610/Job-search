@@ -139,6 +139,9 @@ export const contract = {
 
   'sources:list': channel<SourceInfo[]>()(z.undefined()),
   'sources:toggle': channel<boolean>()(z.object({ id: z.string().max(120), enabled: z.boolean() })),
+  'sources:toggleMany': channel<boolean>()(
+    z.object({ ids: z.array(z.string().max(120)).max(500), enabled: z.boolean() })
+  ),
   'sources:remove': channel<boolean>()(z.string().max(120)),
   'platform:check': channel<PlatformCheckResult>()(z.string().min(3).max(500)),
   'platform:add': channel<boolean>()(anyObject),

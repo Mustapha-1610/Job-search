@@ -12,13 +12,15 @@ import {
   Field,
   Input,
   PageHeader,
+  Select,
   Switch,
-  Tabs,
   Textarea
 } from '../components/ui'
 import { call, useIpc } from '../lib/api'
 import { useNav } from '../lib/nav'
 import { ApplyModeBadge } from './shared'
+import { countryName } from '../lib/format'
+import { SOURCE_SECTIONS, sourceCovers, sourceSection } from '@shared/source-sections'
 
 const VERDICT_TONE = {
   search_and_apply: 'green',
@@ -54,10 +56,29 @@ export function SourcesPage() {
   const { t } = useTranslation()
   const qc = useQueryClient()
   const sources = useIpc('sources:list')
-  const [kind, setKind] = useState<'all' | SourceInfo['kind']>('all')
-  const list = (sources.data ?? []).filter((s) => kind === 'all' || s.kind === kind)
+  const [query, setQuery] = useState('')
+  const [country, setCountry] = useState('')
   const refresh = (): void => void qc.invalidateQueries({ queryKey: ['sources:list'] })
   const info = useIpc('app:info')
+  const all = sources.data ?? []
+  const needle = query.trim().toLowerCase()
+  const list = all.filter(
+    (s) =>
+      (!country || sourceCovers(s, country)) &&
+      (!needle ||
+        s.name.toLowerCase().includes(needle) ||
+        s.homepage.toLowerCase().includes(needle) ||
+        (s.tags ?? []).some((tag) => t(`sources.tag.${tag}`).toLowerCase().includes(needle)))
+  )
+  const countries = [...new Set(all.flatMap((s) => (s.regions === 'global' ? [] : s.regions)))]
+    .filter((c) => c !== 'REMOTE')
+    .sort((a, b) => countryName(a).localeCompare(countryName(b)))
+  const sections = SOURCE_SECTIONS.map((id) => ({
+    id,
+    items: list.filter((s) => sourceSection(s) === id)
+  })).filter((g) => g.items.length > 0)
+  const setMany = (ids: string[], enabled: boolean): void =>
+    void call('sources:toggleMany', { ids, enabled }).then(refresh)
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -67,82 +88,163 @@ export function SourcesPage() {
         <Card>
           <CardHeader
             title={t('sources.list')}
-            description={t('sources.listHint')}
-            actions={
-              <Tabs
-                value={kind}
-                onChange={setKind}
-                items={(['all', 'public_service', 'remote_feed', 'ats', 'user'] as const).map(
-                  (k) => ({ value: k, label: t(`sources.kind.${k}`) })
-                )}
-              />
-            }
+            description={`${t('sources.listHint')} ${t('sources.summary', {
+              count: all.length,
+              on: all.filter((s) => s.enabled).length
+            })}`}
           />
-          <ul>
-            {list.map((s) => (
-              <li
-                key={s.id}
-                className="flex items-center gap-4 border-b border-slate-100 px-5 py-3 last:border-0 dark:border-slate-800"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate font-medium">{s.name}</p>
-                    <ApplyModeBadge mode={s.applyMode} />
-                  </div>
-                  <p className="truncate text-xs text-slate-500">
-                    {t(`sources.kind.${s.kind}`)} ·{' '}
-                    {s.regions === 'global'
-                      ? t('sources.global')
-                      : s.regions.slice(0, 8).join(', ') + (s.regions.length > 8 ? '…' : '')}
-                  </p>
-                  {s.last?.state === 'failed' && (
-                    <p className="mt-0.5 truncate text-xs text-red-700 dark:text-red-400">
-                      {t('sources.lastFailed', { message: s.last.message })}
-                    </p>
-                  )}
+          <div className="flex flex-wrap gap-2 border-b border-slate-100 px-5 py-3 dark:border-slate-800">
+            <Input
+              className="max-w-xs"
+              placeholder={t('sources.filterPlaceholder')}
+              aria-label={t('sources.filterPlaceholder')}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <Select
+              className="max-w-xs"
+              aria-label={t('sources.countryFilter')}
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+            >
+              <option value="">{t('sources.anyCountry')}</option>
+              {countries.map((c) => (
+                <option key={c} value={c}>
+                  {countryName(c)}
+                </option>
+              ))}
+            </Select>
+          </div>
+          {sections.length === 0 && (
+            <p className="px-5 py-6 text-sm text-slate-500">{t('sources.none')}</p>
+          )}
+          {sections.map((g) => {
+            const on = g.items.filter((s) => s.enabled).length
+            return (
+              <section key={g.id} aria-labelledby={`sources-${g.id}`}>
+                <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50 px-5 py-2 dark:border-slate-800 dark:bg-slate-900/60">
+                  <h3 id={`sources-${g.id}`} className="flex-1 text-sm font-semibold">
+                    {t(`sources.section.${g.id}`)}
+                    <span className="ml-2 text-xs font-normal text-slate-500">
+                      {t('sources.count', { on, total: g.items.length })}
+                    </span>
+                  </h3>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={on === g.items.length}
+                    onClick={() =>
+                      setMany(
+                        g.items.map((s) => s.id),
+                        true
+                      )
+                    }
+                  >
+                    {t('sources.allOn')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={on === 0}
+                    onClick={() =>
+                      setMany(
+                        g.items.map((s) => s.id),
+                        false
+                      )
+                    }
+                  >
+                    {t('sources.allOff')}
+                  </Button>
                 </div>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={t('sources.report', { name: s.name })}
-                  title={t('sources.report', { name: s.name })}
-                  onClick={() => void reportSource(s, info.data)}
-                >
-                  <Flag className="size-4" aria-hidden />
-                </Button>
-                {s.homepage && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={t('sources.open')}
-                    onClick={() => void call('app:openExternal', s.homepage)}
-                  >
-                    <ExternalLink className="size-4" aria-hidden />
-                  </Button>
-                )}
-                {s.kind === 'user' && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={t('common.remove')}
-                    onClick={() => void call('sources:remove', s.id).then(refresh)}
-                  >
-                    <Trash2 className="size-4" aria-hidden />
-                  </Button>
-                )}
-                <Switch
-                  checked={s.enabled}
-                  onChange={(v) =>
-                    void call('sources:toggle', { id: s.id, enabled: v }).then(refresh)
-                  }
-                  label={<span className="sr-only">{s.name}</span>}
-                />
-              </li>
-            ))}
-          </ul>
+                <ul>
+                  {g.items.map((s) => (
+                    <SourceRow key={s.id} s={s} info={info.data} onChange={refresh} />
+                  ))}
+                </ul>
+              </section>
+            )
+          })}
         </Card>
       </div>
     </div>
+  )
+}
+
+function SourceRow({
+  s,
+  info,
+  onChange
+}: {
+  s: SourceInfo
+  info: { version: string; platform: string } | undefined
+  onChange: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <li className="flex items-center gap-4 border-b border-slate-100 px-5 py-3 last:border-0 dark:border-slate-800">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="truncate font-medium">{s.name}</p>
+          <ApplyModeBadge mode={s.applyMode} />
+          {(s.tags ?? []).map((tag) => (
+            <Badge key={tag} tone="blue">
+              {t(`sources.tag.${tag}`)}
+            </Badge>
+          ))}
+        </div>
+        <p className="truncate text-xs text-slate-500">
+          {t(`sources.kind.${s.kind}`)} ·{' '}
+          {s.regions === 'global'
+            ? t('sources.global')
+            : s.regions
+                .slice(0, 8)
+                .map((c) => countryName(c))
+                .join(', ') + (s.regions.length > 8 ? '…' : '')}
+          {s.last &&
+            s.last.state !== 'failed' &&
+            ` · ${t('sources.lastFound', { count: s.last.found })}`}
+        </p>
+        {s.last?.state === 'failed' && (
+          <p className="mt-0.5 truncate text-xs text-red-700 dark:text-red-400">
+            {t('sources.lastFailed', { message: s.last.message })}
+          </p>
+        )}
+      </div>
+      <Button
+        size="sm"
+        variant="ghost"
+        aria-label={t('sources.report', { name: s.name })}
+        title={t('sources.report', { name: s.name })}
+        onClick={() => void reportSource(s, info)}
+      >
+        <Flag className="size-4" aria-hidden />
+      </Button>
+      {s.homepage && (
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={t('sources.open')}
+          onClick={() => void call('app:openExternal', s.homepage)}
+        >
+          <ExternalLink className="size-4" aria-hidden />
+        </Button>
+      )}
+      {s.kind === 'user' && (
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={t('common.remove')}
+          onClick={() => void call('sources:remove', s.id).then(onChange)}
+        >
+          <Trash2 className="size-4" aria-hidden />
+        </Button>
+      )}
+      <Switch
+        checked={s.enabled}
+        onChange={(v) => void call('sources:toggle', { id: s.id, enabled: v }).then(onChange)}
+        label={<span className="sr-only">{s.name}</span>}
+      />
+    </li>
   )
 }
 

@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs'
 import list from './candidates.mjs'
 const extra = process.argv[2] ? (await import(process.argv[2])).default : []
 const UA = 'JobFinder/0.3 (desktop job search app; +https://github.com/Mustapha-1610/job-search)'
+function jsonFirst(body) { try { const d = JSON.parse(body); const arr = Array.isArray(d) ? d : Object.values(d).find(Array.isArray) ?? (d.data && Object.values(d.data).find(Array.isArray)); return JSON.stringify({ keys: Array.isArray(d) ? 'array' : Object.keys(d).slice(0, 20), first: arr?.[0] ?? arr?.[1] }).slice(0, 3500) } catch { return '' } }
 async function get(url) {
   const t0 = Date.now()
   try {
@@ -11,7 +12,7 @@ async function get(url) {
     return { url, final: res.url, status: res.status, type: res.headers.get('content-type') ?? '', bytes: body.length, ms: Date.now() - t0,
       looks: /^\s*[\[{]/.test(body) ? 'json' : /<rss|<feed|<urlset|<\?xml/i.test(body.slice(0, 500)) ? 'xml' : /<html/i.test(body.slice(0, 2000)) ? 'html' : 'other',
       items: (body.match(/<item[\s>]|<entry[\s>]|<job[\s>]|<position[\s>]/g) ?? []).length,
-      sample: body.slice(0, 700) }
+      sample: body.slice(0, 700), first: (body.match(/<(item|entry|job|vacancyDetails)[\s>][\s\S]*?<\/\1>/) ?? [''])[0].slice(0, 3000), json: /^\s*[\[{]/.test(body) ? jsonFirst(body) : '' }
   } catch (e) { return { url, error: String(e.cause?.code ?? e.message ?? e) } }
 }
 const out = []

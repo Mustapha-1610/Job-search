@@ -366,6 +366,7 @@ export function createHandlers(ctx: HandlerContext): IpcHandlers {
       ctx.search.cancel()
       return true
     },
+    'search:retryModel': () => ctx.search.retryModel(),
     'search:pauseRanking': (paused) => {
       ctx.search.setRankingPaused(paused)
       return true

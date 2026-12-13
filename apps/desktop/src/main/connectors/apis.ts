@@ -7,6 +7,7 @@ import {
   isoDate,
   salaryText,
   stripHtml,
+  remoteOnly,
   toEmployment,
   toWorkMode
 } from './util'
@@ -428,6 +429,8 @@ export const freeWork: SourceConnector = {
       })
       if (term) params.set('searchKeywords', term)
       if (countries.length === 1) params.set('locations', `${countries[0]!.toLowerCase()}~~~`)
+      // Free-Work's own filter: "full" = fully remote (checked 2026-12-13).
+      if (remoteOnly(q)) params.set('remoteMode', 'full')
       const res = await ctx.fetchJson<{
         'hydra:member': {
           id: number
@@ -578,9 +581,11 @@ export const getOnBoard: SourceConnector = {
   async *search(q, ctx) {
     const seen = new Set<string>()
     for (const term of words(q, 1, 3)) {
+      // Get on Board's own filter: remote=true keeps fully remote jobs (checked 2026-12-13).
+      const remote = remoteOnly(q) ? '&remote=true' : ''
       const url = term
-        ? `https://www.getonbrd.com/api/v0/search/jobs?query=${encodeURIComponent(term)}&per_page=100&expand=["company"]`
-        : 'https://www.getonbrd.com/api/v0/categories/programming/jobs?per_page=100&expand=["company"]'
+        ? `https://www.getonbrd.com/api/v0/search/jobs?query=${encodeURIComponent(term)}&per_page=100&expand=["company"]${remote}`
+        : `https://www.getonbrd.com/api/v0/categories/programming/jobs?per_page=100&expand=["company"]${remote}`
       const res = await ctx.fetchJson<{
         data: {
           id: string
@@ -606,11 +611,15 @@ export const getOnBoard: SourceConnector = {
         seen.add(r.id)
         const a = r.attributes
         const where = (a.countries ?? []).join(', ')
-        const workMode = a.remote
-          ? a.remote_modality === 'hybrid'
+        // remote_modality: fully_remote, remote_local (remote within the country), hybrid, no_remote.
+        const workMode =
+          a.remote_modality === 'hybrid'
             ? 'hybrid'
-            : 'remote'
-          : 'onsite'
+            : a.remote_modality === 'no_remote'
+              ? 'onsite'
+              : a.remote || a.remote_modality?.includes('remote')
+                ? 'remote'
+                : 'onsite'
         const country = countryFor(null, where, workMode)
         // Modality ids: 1 full time, 2 part time, 3 freelance, 4 internship.
         const modality = a.modality?.data?.id

@@ -143,7 +143,15 @@
     "preRanking": "Comparaison des offres avec votre CV…",
     "preRankFailed": "Le pré-classement rapide a échoué ({{error}}) ; le modèle note toutes les offres.",
     "preRankSkipped_one": "{{count}} offre sans rapport avec votre CV a reçu une note rapide par mots-clés au lieu d'une note du modèle.",
-    "preRankSkipped_other": "{{count}} offres sans rapport avec votre CV ont reçu une note rapide par mots-clés au lieu d'une note du modèle."
+    "preRankSkipped_other": "{{count}} offres sans rapport avec votre CV ont reçu une note rapide par mots-clés au lieu d'une note du modèle.",
+    "modelOffline": {
+      "title": "{{provider}} n'est pas lancé, le classement est en attente",
+      "notInstalled": "L'application n'a pas trouvé {{provider}} sur cet ordinateur pour le lancer. Installez ou ouvrez {{provider}}, puis cliquez sur Réessayer.",
+      "noAnswer": "L'application a lancé {{provider}}, mais il n'a pas répondu à {{url}} en une minute. Ouvrez {{provider}} vous-même (ou lancez \"ollama serve\"), puis cliquez sur Réessayer.",
+      "notStartable": "Rien ne répond à {{url}}. Lancez le serveur de {{provider}}, puis cliquez sur Réessayer.",
+      "stillDown": "Toujours pas de réponse. Vérifiez que le serveur tourne, puis réessayez.",
+      "retry": "Réessayer"
+    }
   },
   "results": {
     "title": "Résultats",

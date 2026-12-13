@@ -150,6 +150,7 @@ export const contract = {
   'search:status': channel<SearchStatus>()(z.undefined()),
   'search:cancel': channel<boolean>()(z.undefined()),
   'search:pauseRanking': channel<boolean>()(z.boolean()),
+  'search:retryModel': channel<boolean>()(z.undefined()),
   'search:results': channel<{ runId: number | null; jobs: JobWithScore[] }>()(id.nullable()),
   'search:lastFilters': channel<SearchFilters | null>()(z.undefined()),
 

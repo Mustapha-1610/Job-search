@@ -42,21 +42,30 @@ export function toEmployment(raw: string | null | undefined): EmploymentType | '
   return 'unknown'
 }
 
+const HYBRID_WORDS = /\b(hybrid|hybride|ibrido|h[íi]brido|hybrydow\w*|hybriden?)\b/i
+const REMOTE_WORDS =
+  /\b(remote|remotely|fully[- ]remote|work from home|wfh|home[- ]?office|homeoffice|t[ée]l[ée]travail|teletrabajo|telelavoro|smart[- ]working|remoto|en remoto|da remoto|a distanza|à distance|thuiswerk\w*|zdaln\w*|anywhere)\b/i
+const ONSITE_WORDS =
+  /\b(on-?site|in[- ]person|in office|office[- ]based|presencial|presenziale|in sede|sur site|en présentiel|pr[ée]sentiel|vor ort|stacjonarn\w*)\b/i
+
+/**
+ * Work mode from a source's own field or location text, in the languages our
+ * sources use. "Hybrid" wins over "remote" ("hybrid, 2 days remote").
+ */
 export function toWorkMode(
   raw: string | null | undefined,
   remoteFlag?: boolean
 ): WorkMode | 'unknown' {
-  const s = (raw ?? '').toLowerCase()
-  if (s.includes('hybrid')) return 'hybrid'
-  if (remoteFlag || s.includes('remote')) return 'remote'
-  if (
-    s.includes('on-site') ||
-    s.includes('onsite') ||
-    s.includes('office') ||
-    s.includes('in person')
-  )
-    return 'onsite'
+  const s = raw ?? ''
+  if (HYBRID_WORDS.test(s)) return 'hybrid'
+  if (remoteFlag || REMOTE_WORDS.test(s)) return 'remote'
+  if (ONSITE_WORDS.test(s) || /\boffice\b/i.test(s)) return 'onsite'
   return 'unknown'
+}
+
+/** True when the search asks for remote jobs only (so sources can apply their own remote filter). */
+export function remoteOnly(q: { workModes: string[] }): boolean {
+  return q.workModes.length === 1 && q.workModes[0] === 'remote'
 }
 
 /** Country for a job: explicit code, else guessed from the location text, else REMOTE for remote jobs. */

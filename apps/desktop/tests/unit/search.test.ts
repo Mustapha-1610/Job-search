@@ -8,6 +8,7 @@ import { openDatabase } from '../../src/main/db/client'
 import { Repo } from '../../src/main/db/repo'
 import { checkEligibility } from '../../src/main/search/eligibility'
 import { plausibleForTarget } from '../../src/main/search/keywords'
+import { ModelOfflineError } from '../../src/main/ai/local-server'
 import { SearchService } from '../../src/main/search/service'
 
 const migrationsFolder = join(__dirname, '../../drizzle')
@@ -167,6 +168,44 @@ describe('search', () => {
     const status = await done
     expect(status.state).toBe('done')
     expect(calls).toBeGreaterThanOrEqual(8)
+  })
+
+  it('waits with a clear status while Ollama is off, then ranks after Retry', async () => {
+    let calls = 0
+    const llm: LlmClient = {
+      label: 'fake',
+      tier: 'small',
+      complete: async () => {
+        calls++
+        return '{"score": 70, "fit": "ok", "gaps": "", "redFlags": "", "salary": "", "adLanguage": "en"}'
+      }
+    }
+    const jobs = [job({ sourceJobId: '1', title: 'Customer Support', url: 'https://e.x/o1' })]
+    const { repo, filters } = setup([connector('a', jobs)], llm)
+    repo.saveSettings({
+      ai: { provider: 'ollama', model: 'gemma4:26b', baseUrl: '', tier: 'small', temperature: 0.2 }
+    })
+    let up = false
+    const service = new SearchService({
+      repo,
+      connectors: () => [connector('a', jobs)],
+      llm: () => llm,
+      ensureModel: async () => {
+        if (!up) throw new ModelOfflineError('Ollama', 'http://127.0.0.1:11434/v1', 'notInstalled')
+      }
+    })
+    const runId = repo.createRun(filters)
+    const done = service.run(runId, filters, new AbortController().signal)
+    await new Promise((r) => setTimeout(r, 300))
+    expect(service.getStatus().modelOffline?.reason).toBe('notInstalled')
+    expect(calls).toBe(0)
+    expect(await service.retryModel()).toBe(false)
+    up = true
+    expect(await service.retryModel()).toBe(true)
+    const status = await done
+    expect(status.state).toBe('done')
+    expect(status.modelOffline).toBeUndefined()
+    expect(calls).toBeGreaterThan(0)
   })
 
   it('the embedding pre-rank keeps clearly unrelated jobs away from the model', async () => {

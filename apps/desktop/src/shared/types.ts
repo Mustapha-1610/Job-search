@@ -292,6 +292,12 @@ export interface SearchStatus {
   message: string
   /** Jobs the embedding pre-rank judged too far from the target for the model. */
   preRankSkipped?: number
+  /** Set while ranking waits because the local model server is not running. */
+  modelOffline?: {
+    provider: string
+    baseUrl: string
+    reason: 'notInstalled' | 'noAnswer' | 'notStartable'
+  }
 }
 
 // ---- Applications ----

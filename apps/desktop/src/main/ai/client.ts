@@ -9,6 +9,7 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { createXai } from '@ai-sdk/xai'
 import type { AiSettings } from '@shared/types'
 import { getPreset } from './presets'
+import { ensureLocalServer, isConnectionError } from './local-server'
 
 export interface CompleteOptions {
   system: string
@@ -95,20 +96,32 @@ export function createLlmClient(settings: AiSettings, apiKey: string | null): Ll
     tier: settings.tier,
     complete: (opts) =>
       gate.run(async () => {
-        const { text } = await generateText({
-          model,
-          system: opts.system,
-          prompt: opts.prompt,
-          temperature: opts.temperature ?? settings.temperature,
-          maxOutputTokens: opts.maxOutputTokens ?? 2000,
-          abortSignal: opts.signal,
-          maxRetries: 1,
-          // Thinking models (Gemma 4, Qwen) spend the whole token budget on hidden
-          // reasoning and return empty text; Ollama turns it off with "none".
-          providerOptions:
-            settings.provider === 'ollama' ? { ollama: { reasoningEffort: 'none' } } : undefined
-        })
-        return text
+        try {
+          return await call(opts)
+        } catch (err) {
+          // A local server that is not running: start it (Ollama) and try once more,
+          // or raise ModelOfflineError so callers can show a clear message.
+          if (preset.kind !== 'local' || !isConnectionError(err) || opts.signal?.aborted) throw err
+          await ensureLocalServer(settings)
+          return call(opts)
+        }
       })
+  }
+
+  async function call(opts: CompleteOptions): Promise<string> {
+    const { text } = await generateText({
+      model,
+      system: opts.system,
+      prompt: opts.prompt,
+      temperature: opts.temperature ?? settings.temperature,
+      maxOutputTokens: opts.maxOutputTokens ?? 2000,
+      abortSignal: opts.signal,
+      maxRetries: 1,
+      // Thinking models (Gemma 4, Qwen) spend the whole token budget on hidden
+      // reasoning and return empty text; Ollama turns it off with "none".
+      providerOptions:
+        settings.provider === 'ollama' ? { ollama: { reasoningEffort: 'none' } } : undefined
+    })
+    return text
   }
 }

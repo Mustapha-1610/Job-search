@@ -9,6 +9,7 @@ import {
   type EmploymentType,
   type PostedWithin,
   type SearchFilters,
+  type SearchStatus,
   type WorkMode
 } from '@shared/types'
 import { Alert, Button, Card, CardHeader, Chip, Field, PageHeader } from '../components/ui'
@@ -361,6 +362,7 @@ export function SearchProgress() {
             </div>
           </div>
         )}
+        {s.modelOffline && <ModelOffline info={s.modelOffline} />}
         {s.message === 'preRank' ? (
           <p className="text-xs text-slate-500">{t('search.preRanking')}</p>
         ) : s.message.startsWith('preRankFailed: ') ? (
@@ -377,5 +379,37 @@ export function SearchProgress() {
         )}
       </div>
     </Card>
+  )
+}
+
+function ModelOffline({ info }: { info: NonNullable<SearchStatus['modelOffline']> }) {
+  const { t } = useTranslation()
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  return (
+    <div className="mt-2" data-testid="model-offline">
+      <Alert tone="red">
+        <p className="font-medium">{t('search.modelOffline.title', { provider: info.provider })}</p>
+        <p className="mt-1">
+          {t(`search.modelOffline.${info.reason}`, { provider: info.provider, url: info.baseUrl })}
+        </p>
+        {failed && <p className="mt-1">{t('search.modelOffline.stillDown')}</p>}
+        <div className="mt-2">
+          <Button
+            size="sm"
+            loading={busy}
+            onClick={() => {
+              setBusy(true)
+              setFailed(false)
+              void call('search:retryModel')
+                .then((ok) => setFailed(!ok))
+                .finally(() => setBusy(false))
+            }}
+          >
+            {t('search.modelOffline.retry')}
+          </Button>
+        </div>
+      </Alert>
+    </div>
   )
 }

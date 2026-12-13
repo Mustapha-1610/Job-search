@@ -4,6 +4,8 @@ import type { Cv, Job, JobTarget, SearchFilters, SearchStatus, SourceProgress } 
 import { MAX_COUNTRIES } from '@shared/types'
 import type { Repo } from '../db/repo'
 import type { LlmClient } from '../ai/client'
+import { cosineSimilarity, thresholdFor, type Embedder } from '../ai/embed'
+import { contentToText } from '../cv/latex'
 import { gradeFor, rankJob } from '../ai/tasks'
 import { KEYWORD_SCORE_VERSION, RANK_PROMPT_VERSION } from '../prompts'
 import { boardFromUrl } from '../connectors/ats'
@@ -61,10 +63,19 @@ export function buildQuery(filters: SearchFilters, targets: JobTarget[]): Search
   }
 }
 
+interface WorkItem {
+  jobId: number
+  target: JobTarget
+  useModel: boolean
+  similarity?: number
+}
+
 export interface SearchDeps {
   repo: Repo
   connectors: () => SourceConnector[]
   llm: () => LlmClient | null
+  /** Optional embedding model that pre-scores jobs before the main model grades them. */
+  embedder?: () => Embedder | null
   fetchImpl?: typeof fetch
   log?: (msg: string) => void
 }
@@ -207,7 +218,7 @@ export class SearchService {
     const jobs = repo.jobsForRun(runId)
     // The model only sees jobs the user can take whose title plausibly fits the
     // target; the rest get a keyword score (seconds per job saved on local models).
-    const work: { jobId: number; target: JobTarget; useModel: boolean }[] = []
+    const work: WorkItem[] = []
     for (const job of jobs) {
       const eligible = checkEligibility(profile, job).eligible
       for (const t of targets) {
@@ -219,8 +230,12 @@ export class SearchService {
         work.push({ jobId: job.id, target: t, useModel })
       }
     }
-    // Keyword scores are instant, so do them first; then the model works through the rest.
-    work.sort((a, b) => Number(a.useModel) - Number(b.useModel))
+    await this.preRank(work, jobs, signal)
+    // Keyword scores are instant, so do them first; then the model works through
+    // the rest, closest matches first.
+    work.sort(
+      (a, b) => Number(a.useModel) - Number(b.useModel) || (b.similarity ?? 0) - (a.similarity ?? 0)
+    )
     this.status.toRank = work.length
     const cvs = new Map(repo.listCvs().map((c) => [c.id, c]))
     const withDetails = new Map(
@@ -256,6 +271,56 @@ export class SearchService {
         this.status.message = err instanceof Error ? err.message : String(err)
       }
       this.status.ranked++
+    }
+  }
+
+  /**
+   * With an embedding model set, compares every job with each target (label,
+   * keywords and CV) and sends only jobs above the similarity threshold to the
+   * main model. Jobs below it keep a keyword score, so nothing disappears.
+   */
+  private async preRank(work: WorkItem[], jobs: Job[], signal: AbortSignal): Promise<void> {
+    const embedder = this.deps.embedder?.()
+    const pending = work.filter((w) => w.useModel)
+    if (!embedder || pending.length === 0) return
+    const { repo } = this.deps
+    const settings = repo.getSettings()
+    const cvs = new Map(repo.listCvs().map((c) => [c.id, c]))
+    const targets = [...new Map(pending.map((w) => [w.target.id, w.target])).values()]
+    const jobIds = [...new Set(pending.map((w) => w.jobId))]
+    const byId = new Map(jobs.map((j) => [j.id, j]))
+    try {
+      this.status.message = 'preRank'
+      const targetText = (t: JobTarget): string => {
+        const cv = t.cvId ? cvs.get(t.cvId)?.content : null
+        return [t.label, t.keywords.join(', '), cv ? contentToText(cv).slice(0, 3000) : '']
+          .filter(Boolean)
+          .join('\n')
+      }
+      const jobText = (id: number): string => {
+        const j = byId.get(id)!
+        return `${j.title}\n${j.company}\n${j.description.slice(0, 1500)}`
+      }
+      const [tv, jv] = await Promise.all([
+        embedder.embed(targets.map(targetText), signal),
+        embedder.embed(jobIds.map(jobText), signal)
+      ])
+      const tIndex = new Map(targets.map((t, i) => [t.id, tv[i]!]))
+      const jIndex = new Map(jobIds.map((id, i) => [id, jv[i]!]))
+      const min = thresholdFor(settings.preRankStrictness)
+      let skipped = 0
+      for (const w of pending) {
+        w.similarity = cosineSimilarity(tIndex.get(w.target.id)!, jIndex.get(w.jobId)!)
+        if (w.similarity < min) {
+          w.useModel = false
+          skipped++
+        }
+      }
+      this.status.preRankSkipped = skipped
+      this.status.message = ''
+    } catch (err) {
+      // Without embeddings every plausible job goes to the model, as before.
+      this.status.message = `preRankFailed: ${err instanceof Error ? err.message : String(err)}`
     }
   }
 

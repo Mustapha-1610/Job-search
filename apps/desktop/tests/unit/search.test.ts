@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { EMPTY_PROFILE, type Profile, type SearchFilters } from '@shared/types'
 import type { LlmClient } from '../../src/main/ai/client'
+import type { Embedder } from '../../src/main/ai/embed'
 import type { NormalizedJob, SourceConnector } from '../../src/main/connectors/types'
 import { openDatabase } from '../../src/main/db/client'
 import { Repo } from '../../src/main/db/repo'
@@ -48,7 +49,11 @@ const connector = (id: string, jobs: NormalizedJob[], delayMs = 0): SourceConnec
   }
 })
 
-function setup(connectors: SourceConnector[], llm: LlmClient | null = null) {
+function setup(
+  connectors: SourceConnector[],
+  llm: LlmClient | null = null,
+  embedder: Embedder | null = null
+) {
   const repo = new Repo(openDatabase({ filename: ':memory:', migrationsFolder }))
   const a = repo.saveTarget({
     label: 'Customer support',
@@ -62,7 +67,12 @@ function setup(connectors: SourceConnector[], llm: LlmClient | null = null) {
     excludeKeywords: [],
     cvId: null
   })
-  const service = new SearchService({ repo, connectors: () => connectors, llm: () => llm })
+  const service = new SearchService({
+    repo,
+    connectors: () => connectors,
+    llm: () => llm,
+    embedder: () => embedder
+  })
   const filters: SearchFilters = {
     targetIds: [a.id, b.id],
     countries: ['IT', 'FR', 'BE'],
@@ -157,6 +167,43 @@ describe('search', () => {
     const status = await done
     expect(status.state).toBe('done')
     expect(calls).toBeGreaterThanOrEqual(8)
+  })
+
+  it('the embedding pre-rank keeps clearly unrelated jobs away from the model', async () => {
+    const graded: string[] = []
+    const llm: LlmClient = {
+      label: 'fake',
+      tier: 'small',
+      complete: async (o) => {
+        graded.push(o.prompt)
+        return '{"score": 80, "fit": "ok", "gaps": "", "redFlags": "", "salary": "", "adLanguage": "en"}'
+      }
+    }
+    // Support jobs point the same way as the target; the "Agent" job in
+    // insurance sales passes the title pre-filter but points elsewhere.
+    const embedder: Embedder = {
+      label: 'fake-embed',
+      embed: async (texts) => texts.map((t) => (/insurance/i.test(t) ? [0, 1] : [1, 0.1]))
+    }
+    const jobs = [
+      job({ sourceJobId: '1', title: 'Customer Support Agent', url: 'https://e.x/a' }),
+      job({
+        sourceJobId: '2',
+        title: 'Customer Support Agent (insurance sales)',
+        description: 'Sell insurance policies by phone.',
+        url: 'https://e.x/b'
+      })
+    ]
+    const { repo, service, filters } = setup([connector('a', jobs)], llm, embedder)
+    const runId = repo.createRun(filters)
+    const status = await service.run(
+      runId,
+      { ...filters, targetIds: [filters.targetIds[0]!] },
+      new AbortController().signal
+    )
+    expect(status.preRankSkipped).toBe(1)
+    expect(graded.some((p) => p.includes('insurance'))).toBe(false)
+    expect(graded.length).toBeGreaterThan(0)
   })
 
   it('ranks with the model after a keyword-only run', async () => {

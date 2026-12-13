@@ -45,6 +45,7 @@ export function SettingsPage() {
       <PageHeader title={t('settings.title')} />
       <div className="grid grid-cols-1 gap-5">
         <ModelSettings />
+        <PreRankCard settings={s} />
         <Card>
           <CardHeader title={t('settings.applying')} />
           <div className="grid grid-cols-1 gap-5 p-5">
@@ -150,6 +151,125 @@ export function SettingsPage() {
         </Card>
       </div>
     </div>
+  )
+}
+
+const EMBED_SUGGESTIONS = ['embeddinggemma', 'qwen3-embedding:0.6b', 'bge-m3', 'nomic-embed-text']
+
+/** Optional embedding model that pre-scores jobs so the main model grades fewer. */
+function PreRankCard({ settings }: { settings: AppSettings }) {
+  const { t } = useTranslation()
+  const save = useSaveSettings()
+  const ai = settings.ai
+  const [model, setModel] = useState(settings.preRankModel)
+  const [strict, setStrict] = useState(settings.preRankStrictness)
+  const [busy, setBusy] = useState<'' | 'pull' | 'test'>('')
+  const [note, setNote] = useState<{ tone: 'green' | 'red'; text: string } | null>(null)
+  const models = useIpc('ai:models', ai?.baseUrl || 'http://127.0.0.1:11434/v1', {
+    enabled: !!ai && ai.provider === 'ollama'
+  })
+  const installed = (models.data ?? []).map((m) => m.replace(/:latest$/, ''))
+  const options = [
+    ...new Set([...installed.filter((m) => /embed|bge|e5|minilm/i.test(m)), ...EMBED_SUGGESTIONS])
+  ].map((m) => ({
+    value: m,
+    label: m,
+    hint: installed.includes(m) ? t('prerank.installed') : undefined
+  }))
+  const run = async (kind: 'pull' | 'test', fn: () => Promise<string>): Promise<void> => {
+    setBusy(kind)
+    setNote(null)
+    try {
+      setNote({ tone: 'green', text: await fn() })
+    } catch (e) {
+      setNote({ tone: 'red', text: e instanceof Error ? e.message : String(e) })
+    } finally {
+      setBusy('')
+    }
+  }
+  return (
+    <Card>
+      <CardHeader title={t('prerank.title')} description={t('prerank.hint')} />
+      <div className="grid grid-cols-1 gap-4 p-5">
+        <Field label={t('prerank.model')} hint={t('prerank.modelHint')}>
+          <div className="flex flex-wrap gap-2">
+            <Combobox
+              className="min-w-64 flex-1"
+              value={model}
+              options={options}
+              allowCustom
+              placeholder={t('prerank.off')}
+              onChange={(v) => setModel(v)}
+            />
+            {ai?.provider === 'ollama' && model && !installed.includes(model) && (
+              <Button
+                loading={busy === 'pull'}
+                onClick={() =>
+                  void run('pull', async () => {
+                    await call('ai:pullModel', model)
+                    void models.refetch()
+                    return t('prerank.pulled', { model })
+                  })
+                }
+              >
+                {t('prerank.pull')}
+              </Button>
+            )}
+            <Button
+              disabled={!model}
+              loading={busy === 'test'}
+              onClick={() =>
+                void run('test', async () => {
+                  const r = await call('ai:testEmbed', model)
+                  return t('prerank.ok', { ms: r.ms, dims: r.dims })
+                })
+              }
+            >
+              {t('prerank.test')}
+            </Button>
+          </div>
+        </Field>
+        <Field
+          label={t('prerank.strictness', { value: strict })}
+          hint={t('prerank.strictnessHint')}
+        >
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={5}
+            value={strict}
+            onChange={(e) => setStrict(Number(e.target.value))}
+            className="w-full"
+          />
+        </Field>
+        <div className="flex justify-between text-xs text-slate-500" aria-hidden>
+          <span>{t('prerank.loose')}</span>
+          <span>{t('prerank.strict')}</span>
+        </div>
+        {note && <Alert tone={note.tone}>{note.text}</Alert>}
+        <div className="flex justify-end gap-2">
+          {settings.preRankModel && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setModel('')
+                void save({ preRankModel: '' })
+              }}
+            >
+              {t('prerank.turnOff')}
+            </Button>
+          )}
+          <Button
+            variant="primary"
+            disabled={model === settings.preRankModel && strict === settings.preRankStrictness}
+            onClick={() => void save({ preRankModel: model.trim(), preRankStrictness: strict })}
+          >
+            {t('common.save')}
+          </Button>
+        </div>
+      </div>
+    </Card>
   )
 }
 

@@ -79,6 +79,10 @@ export const contract = {
   'ai:hardware': channel<{ ramGb: number; cpu: string; recommendation: string }>()(z.undefined()),
   'ai:models': channel<string[]>()(z.string().max(300)),
   'ai:hasKey': channel<boolean>()(z.string().max(40)),
+  /** Asks the local Ollama server to download a model (used for the pre-rank embedding model). */
+  'ai:pullModel': channel<boolean>()(z.string().min(1).max(120)),
+  /** Embeds a short text with the pre-rank model to check it works; returns ms. */
+  'ai:testEmbed': channel<{ ms: number; dims: number }>()(z.string().min(1).max(120)),
   'ai:saveConfig': channel<AppSettings>()(
     z.object({
       ai: z.object({

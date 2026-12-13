@@ -139,7 +139,11 @@
       "employment": "La plupart des offres à distance sont en CDI/temps plein ; essayez sans filtre de contrat.",
       "date": "Essayez une période « Publiée depuis » plus longue.",
       "workMode": "Essayez d'ajouter d'autres modes de travail."
-    }
+    },
+    "preRanking": "Comparaison des offres avec votre CV…",
+    "preRankFailed": "Le pré-classement rapide a échoué ({{error}}) ; le modèle note toutes les offres.",
+    "preRankSkipped_one": "{{count}} offre sans rapport avec votre CV a reçu une note rapide par mots-clés au lieu d'une note du modèle.",
+    "preRankSkipped_other": "{{count}} offres sans rapport avec votre CV ont reçu une note rapide par mots-clés au lieu d'une note du modèle."
   },
   "results": {
     "title": "Résultats",
@@ -619,5 +623,22 @@
     "jobTitle": "Rechercher",
     "country": "Pays",
     "open": "Ouvrir {{site}}"
+  },
+  "prerank": {
+    "title": "Pré-classement rapide",
+    "hint": "Un petit modèle d'embeddings compare chaque offre à votre CV en quelques secondes. Votre modèle principal ne note ensuite que les offres au-dessus du seuil ; les autres gardent une note rapide par mots-clés.",
+    "model": "Modèle d'embeddings",
+    "modelHint": "Avec Ollama, embeddinggemma (0,6 Go, plus de 100 langues) est un bon choix. Laissez vide pour que le modèle principal note toutes les offres plausibles.",
+    "off": "Désactivé",
+    "installed": "installé",
+    "pull": "Télécharger",
+    "pulled": "{{model}} est téléchargé.",
+    "test": "Tester",
+    "ok": "Fonctionne : {{ms}} ms, {{dims}} dimensions.",
+    "strictness": "Seuil : {{value}}",
+    "strictnessHint": "Plus bas : plus d'offres pour le modèle principal (plus lent, rate moins). Plus haut : seulement les offres proches.",
+    "loose": "Plus d'offres",
+    "strict": "Offres proches seulement",
+    "turnOff": "Désactiver"
   }
 }

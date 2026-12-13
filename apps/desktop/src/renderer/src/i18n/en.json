@@ -139,7 +139,11 @@
       "employment": "Most remote jobs are listed as full-time; try leaving employment type empty.",
       "date": "Try a longer \"Posted within\" window.",
       "workMode": "Try adding more work modes."
-    }
+    },
+    "preRanking": "Comparing jobs with your CV…",
+    "preRankFailed": "Quick pre-ranking failed ({{error}}); the model grades every job instead.",
+    "preRankSkipped_one": "{{count}} job was clearly unrelated to your CV and got a quick keyword score instead of a model grade.",
+    "preRankSkipped_other": "{{count}} jobs were clearly unrelated to your CV and got a quick keyword score instead of a model grade."
   },
   "results": {
     "title": "Results",
@@ -619,5 +623,22 @@
     "jobTitle": "Search for",
     "country": "Country",
     "open": "Open {{site}}"
+  },
+  "prerank": {
+    "title": "Fast pre-ranking",
+    "hint": "A small embedding model compares every job with your CV in seconds. Your main model then grades only the jobs above the cut-off; the rest keep a quick keyword score.",
+    "model": "Embedding model",
+    "modelHint": "With Ollama, embeddinggemma (0.6 GB, 100+ languages) is a good choice. Leave empty to grade every plausible job with the main model.",
+    "off": "Off",
+    "installed": "installed",
+    "pull": "Download",
+    "pulled": "{{model}} is downloaded.",
+    "test": "Test",
+    "ok": "Works: {{ms}} ms, {{dims}} dimensions.",
+    "strictness": "Cut-off: {{value}}",
+    "strictnessHint": "Lower sends more jobs to your main model (slower, misses less). Higher grades only close matches.",
+    "loose": "More jobs",
+    "strict": "Only close matches",
+    "turnOff": "Turn off"
   }
 }

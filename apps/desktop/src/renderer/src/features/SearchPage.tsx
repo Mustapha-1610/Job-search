@@ -361,7 +361,20 @@ export function SearchProgress() {
             </div>
           </div>
         )}
-        {s.message && <p className="text-xs text-amber-700 dark:text-amber-300">{s.message}</p>}
+        {s.message === 'preRank' ? (
+          <p className="text-xs text-slate-500">{t('search.preRanking')}</p>
+        ) : s.message.startsWith('preRankFailed: ') ? (
+          <p className="text-xs text-amber-700 dark:text-amber-300">
+            {t('search.preRankFailed', { error: s.message.slice(15) })}
+          </p>
+        ) : (
+          s.message && <p className="text-xs text-amber-700 dark:text-amber-300">{s.message}</p>
+        )}
+        {!!s.preRankSkipped && (
+          <p className="text-xs text-slate-500" data-testid="prerank-skipped">
+            {t('search.preRankSkipped', { count: s.preRankSkipped })}
+          </p>
+        )}
       </div>
     </Card>
   )

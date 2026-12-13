@@ -116,6 +116,13 @@ export interface AppSettings {
   crashReports: boolean
   /** The short first-run tour has been seen. */
   tourDone: boolean
+  /**
+   * Embedding model on the same local server (e.g. "embeddinggemma") that
+   * pre-scores every job so the main model only grades plausible ones. Empty = off.
+   */
+  preRankModel: string
+  /** 0 (send almost everything to the model) to 100 (only close matches). */
+  preRankStrictness: number
 }
 
 export interface UpdateStatus {
@@ -137,7 +144,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   onboardingDone: false,
   autoUpdate: true,
   crashReports: false,
-  tourDone: false
+  tourDone: false,
+  preRankModel: '',
+  preRankStrictness: 50
 }
 
 // ---- CVs ----
@@ -281,6 +290,8 @@ export interface SearchStatus {
   ranked: number
   toRank: number
   message: string
+  /** Jobs the embedding pre-rank judged too far from the target for the model. */
+  preRankSkipped?: number
 }
 
 // ---- Applications ----

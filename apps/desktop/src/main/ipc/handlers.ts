@@ -5,6 +5,7 @@ import type { IpcHandlers } from './router'
 import type { AppDatabase } from '../db/client'
 import { databaseHealth } from '../db/client'
 import type { Repo } from '../db/repo'
+import { createEmbedder } from '../ai/embed'
 import { PROVIDER_PRESETS } from '../ai/presets'
 import { discoverLocalServers, hardwareHint, listModelsAt, probeModels } from '../ai/discovery'
 import { resolveBaseUrl, type LlmClient } from '../ai/client'
@@ -117,7 +118,9 @@ export function createHandlers(ctx: HandlerContext): IpcHandlers {
         'onboardingDone',
         'autoUpdate',
         'crashReports',
-        'tourDone'
+        'tourDone',
+        'preRankModel',
+        'preRankStrictness'
       ]
       const clean = Object.fromEntries(
         Object.entries(patch).filter(([k]) => allowed.includes(k as keyof AppSettings))
@@ -143,6 +146,30 @@ export function createHandlers(ctx: HandlerContext): IpcHandlers {
     'ai:hardware': () => hardwareHint(),
     'ai:models': (baseUrl) => listModelsAt(baseUrl),
     'ai:hasKey': (provider) => !!ctx.secrets.get(`apikey:${provider}`),
+    'ai:pullModel': async (model) => {
+      const ai = repo.getSettings().ai
+      if (!ai || ai.provider !== 'ollama')
+        throw new Error('Downloading models works with Ollama only')
+      const root = resolveBaseUrl(ai).replace(/\/v1\/?$/, '')
+      const res = await fetch(`${root}/api/pull`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ model, stream: false }),
+        signal: AbortSignal.timeout(30 * 60_000)
+      })
+      if (!res.ok)
+        throw new Error(`Ollama answered ${res.status}: ${(await res.text()).slice(0, 200)}`)
+      return true
+    },
+    'ai:testEmbed': async (model) => {
+      const ai = repo.getSettings().ai
+      if (!ai) throw new Error('Connect a model first')
+      const embedder = createEmbedder(ai, ctx.secrets.get(`apikey:${ai.provider}`), model)
+      if (!embedder) throw new Error('This provider has no embedding models in the app yet')
+      const start = Date.now()
+      const [v] = await embedder.embed(['Software engineer, React and TypeScript'])
+      return { ms: Date.now() - start, dims: v?.length ?? 0 }
+    },
     'ai:saveConfig': ({ ai, apiKey }) => {
       if (!PROVIDER_PRESETS.some((p) => p.id === ai.provider)) throw new Error('Unknown provider')
       if (apiKey !== null) ctx.secrets.set(`apikey:${ai.provider}`, apiKey || null)

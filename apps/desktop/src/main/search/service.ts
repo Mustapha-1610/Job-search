@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { findTitle } from '@shared/jobTitles'
-import type { JobTarget, SearchFilters, SearchStatus, SourceProgress } from '@shared/types'
+import type { Cv, Job, JobTarget, SearchFilters, SearchStatus, SourceProgress } from '@shared/types'
 import { MAX_COUNTRIES } from '@shared/types'
 import type { Repo } from '../db/repo'
 import type { LlmClient } from '../ai/client'
@@ -203,7 +203,6 @@ export class SearchService {
     const { repo } = this.deps
     const targets = allTargets.filter((t) => filters.targetIds.includes(t.id))
     const profile = repo.getProfile()
-    const settings = repo.getSettings()
     const llm = this.deps.llm()
     const jobs = repo.jobsForRun(runId)
     // The model only sees jobs the user can take whose title plausibly fits the
@@ -250,54 +249,79 @@ export class SearchService {
           // Keep the summary; ranking still works on the title.
         }
       }
-      const elig = checkEligibility(profile, job)
-      const base = {
-        jobId: job.id,
-        targetId: item.target.id,
-        eligible: elig.eligible,
-        eligibilityNote: elig.noteKey
-      }
       try {
-        if (item.useModel && llm) {
-          const r = await rankJob(llm, {
-            job,
-            targetLabel: item.target.label,
-            cv: item.target.cvId ? (cvs.get(item.target.cvId)?.content ?? null) : null,
-            uiLanguage: settings.uiLanguage,
-            signal
-          })
-          repo.saveScore(
-            {
-              ...base,
-              score: Math.round(r.score),
-              grade: gradeFor(r.score),
-              reasons: { fit: r.fit, gaps: r.gaps, redFlags: r.redFlags },
-              salaryText: r.salary || job.salaryText,
-              adLanguage: r.adLanguage
-            },
-            RANK_PROMPT_VERSION,
-            llm.label
-          )
-        } else {
-          const score = heuristicScore(item.target, job.title, job.description)
-          repo.saveScore(
-            {
-              ...base,
-              score,
-              grade: gradeFor(score),
-              reasons: { fit: '', gaps: '', redFlags: '' },
-              salaryText: job.salaryText,
-              adLanguage: ''
-            },
-            KEYWORD_SCORE_VERSION,
-            'keywords'
-          )
-        }
+        await this.scoreJob(job, item.target, item.useModel ? llm : null, cvs, signal)
       } catch (err) {
         if (signal.aborted) return
         this.status.message = err instanceof Error ? err.message : String(err)
       }
       this.status.ranked++
     }
+  }
+
+  /** Scores one job for one target with the model, or by keywords when llm is null. */
+  private async scoreJob(
+    job: Job,
+    target: JobTarget,
+    llm: LlmClient | null,
+    cvs: Map<number, Cv>,
+    signal: AbortSignal
+  ): Promise<void> {
+    const { repo } = this.deps
+    const profile = repo.getProfile()
+    const settings = repo.getSettings()
+    const elig = checkEligibility(profile, job)
+    const base = {
+      jobId: job.id,
+      targetId: target.id,
+      eligible: elig.eligible,
+      eligibilityNote: elig.noteKey
+    }
+    if (llm) {
+      const r = await rankJob(llm, {
+        job,
+        targetLabel: target.label,
+        cv: target.cvId ? (cvs.get(target.cvId)?.content ?? null) : null,
+        uiLanguage: settings.uiLanguage,
+        signal
+      })
+      repo.saveScore(
+        {
+          ...base,
+          score: Math.round(r.score),
+          grade: gradeFor(r.score),
+          reasons: { fit: r.fit, gaps: r.gaps, redFlags: r.redFlags },
+          salaryText: r.salary || job.salaryText,
+          adLanguage: r.adLanguage
+        },
+        RANK_PROMPT_VERSION,
+        llm.label
+      )
+    } else {
+      const score = heuristicScore(target, job.title, job.description)
+      repo.saveScore(
+        {
+          ...base,
+          score,
+          grade: gradeFor(score),
+          reasons: { fit: '', gaps: '', redFlags: '' },
+          salaryText: job.salaryText,
+          adLanguage: ''
+        },
+        KEYWORD_SCORE_VERSION,
+        'keywords'
+      )
+    }
+  }
+
+  /** Ranks jobs the user added by hand against every target, right away. */
+  async rankNow(jobIds: number[]): Promise<void> {
+    const { repo } = this.deps
+    const llm = this.deps.llm()
+    const cvs = new Map(repo.listCvs().map((c) => [c.id, c]))
+    const jobs = jobIds.map((id) => repo.getJob(id)).filter((j): j is Job => !!j)
+    const signal = AbortSignal.timeout(10 * 60_000)
+    for (const job of jobs)
+      for (const target of repo.listTargets()) await this.scoreJob(job, target, llm, cvs, signal)
   }
 }

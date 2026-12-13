@@ -132,8 +132,7 @@ test.afterAll(async () => {
 })
 
 test('Greenhouse with review on: waits for approval, then fills and submits', async () => {
-  await page.getByTestId('nav-sources').click()
-  await page.getByRole('button', { name: 'Add a job' }).click()
+  await page.getByTestId('nav-external').click()
   await page.getByLabel('Job link').fill('https://boards.greenhouse.io/acmerobotics/jobs/123')
   await page.getByLabel('Job title').fill('Support Engineer')
   await page.getByLabel('Company', { exact: true }).fill('Acme Robotics')

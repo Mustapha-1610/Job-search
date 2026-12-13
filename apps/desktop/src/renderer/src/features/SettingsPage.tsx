@@ -15,6 +15,7 @@ import {
   Switch
 } from '../components/ui'
 import type { IpcResponse } from '@shared/ipc'
+import { Combobox } from '../components/pickers'
 import { call, useIpc } from '../lib/api'
 
 /** Language names are shown in their own language, so they are not translated. */
@@ -317,16 +318,15 @@ export function ModelSettings({ onDone }: { onDone?: () => void }) {
                 : undefined
             }
           >
-            <Input
-              list="model-options"
+            <Combobox
               value={ai.model}
-              onChange={(e) => setAi({ ...ai, model: e.target.value })}
+              options={[...new Set([...models, ...preset.suggestedModels])].map((m) => ({
+                value: m,
+                label: m
+              }))}
+              allowCustom
+              onChange={(v) => setAi({ ...ai, model: v })}
             />
-            <datalist id="model-options">
-              {[...new Set([...models, ...preset.suggestedModels])].map((m) => (
-                <option key={m} value={m} />
-              ))}
-            </datalist>
           </Field>
           {(preset.kind === 'local' ||
             ai.provider === 'custom' ||

@@ -8,7 +8,8 @@ import {
   Loader2,
   Search,
   Settings,
-  UserRound
+  UserRound,
+  ExternalLink
 } from 'lucide-react'
 import { Button, Card } from './components/ui'
 import { useIpc } from './lib/api'
@@ -17,6 +18,7 @@ import { useNav, type Page } from './lib/nav'
 import { ApplicationsPage } from './features/ApplicationsPage'
 import { ProfilePage } from './features/ProfilePage'
 import { ResultsPage, SavedPage } from './features/ResultsPage'
+import { ExternalPage } from './features/ExternalPage'
 import { SearchPage } from './features/SearchPage'
 import { SettingsPage, ModelSettings, useSaveSettings } from './features/SettingsPage'
 import { SourcesPage } from './features/SourcesPage'
@@ -28,6 +30,7 @@ const NAV: { page: Page; icon: ReactNode }[] = [
   { page: 'results', icon: <Briefcase className="size-4" aria-hidden /> },
   { page: 'saved', icon: <Bookmark className="size-4" aria-hidden /> },
   { page: 'applications', icon: <ListChecks className="size-4" aria-hidden /> },
+  { page: 'external', icon: <ExternalLink className="size-4" aria-hidden /> },
   { page: 'sources', icon: <Globe2 className="size-4" aria-hidden /> },
   { page: 'profile', icon: <UserRound className="size-4" aria-hidden /> },
   { page: 'settings', icon: <Settings className="size-4" aria-hidden /> }
@@ -209,6 +212,7 @@ export function App(): React.JSX.Element {
                 {page === 'results' && <ResultsPage />}
                 {page === 'saved' && <SavedPage />}
                 {page === 'applications' && <ApplicationsPage />}
+                {page === 'external' && <ExternalPage />}
                 {page === 'sources' && <SourcesPage />}
                 {page === 'profile' && <ProfilePage />}
                 {page === 'settings' && <SettingsPage />}

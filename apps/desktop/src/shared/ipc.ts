@@ -156,6 +156,10 @@ export const contract = {
       description: z.string().max(50_000)
     })
   ),
+  /** Scores hand-added jobs against every target now (model if connected, else keywords). */
+  'jobs:rankNow': channel<{ grade: string; score: number; target: string } | null>()(
+    z.number().int().positive()
+  ),
 
   'apply:start': channel<{ queued: number[]; skipped: { jobId: number; reason: string }[] }>()(
     z.object({ jobIds: z.array(id).min(1).max(200), allowDuplicate: z.boolean() })

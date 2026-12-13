@@ -11,7 +11,8 @@
     "applications": "Candidatures",
     "sources": "Sources",
     "profile": "Profil",
-    "settings": "Paramètres"
+    "settings": "Paramètres",
+    "external": "LinkedIn et Indeed"
   },
   "top": {
     "searching": "Recherche…",
@@ -120,6 +121,24 @@
       "done": "Terminé",
       "cancelled": "Annulé",
       "failed": "Échec"
+    },
+    "addCountry": "Tapez un pays pour l'ajouter",
+    "foundTotal_one": "{{count}} offre trouvée ({{fresh}} nouvelle)",
+    "foundTotal_other": "{{count}} offres trouvées ({{fresh}} nouvelles)",
+    "droppedSummary": "Vos filtres ont écarté {{count}} autres offres de ces sources : {{list}}.",
+    "droppedBy": "{{count}} par {{filter}}",
+    "drop": {
+      "date": "date de publication",
+      "country": "pays",
+      "workMode": "mode de travail",
+      "employment": "type de contrat",
+      "excluded": "mots exclus",
+      "keywords": "intitulé du poste"
+    },
+    "dropTip": {
+      "employment": "La plupart des offres à distance sont en CDI/temps plein ; essayez sans filtre de contrat.",
+      "date": "Essayez une période « Publiée depuis » plus longue.",
+      "workMode": "Essayez d'ajouter d'autres modes de travail."
     }
   },
   "results": {
@@ -300,7 +319,9 @@
       "user": "Ajoutées par vous"
     },
     "report": "Signaler un problème avec {{name}}",
-    "lastFailed": "La dernière recherche a échoué : {{message}}"
+    "lastFailed": "La dernière recherche a échoué : {{message}}",
+    "saveAndRank": "Enregistrer et classer",
+    "rankedResult": "« {{title}} » a obtenu la note {{grade}} pour {{target}}. L'offre est dans Enregistrées ; ouvrez-la pour préparer la candidature."
   },
   "platform": {
     "verdict": {
@@ -421,7 +442,9 @@
     "exclude": "Mots à exclure",
     "excludePlaceholder": "ex. senior, lead",
     "cv": "CV",
-    "noCv": "Aucun CV"
+    "noCv": "Aucun CV",
+    "labelHint": "Choisissez un intitulé standard pour que l'app cherche les mots utilisés par les sites. Vous pouvez aussi saisir le vôtre.",
+    "related": "Chercher aussi :"
   },
   "model": {
     "title": "Modèle d'IA",
@@ -532,5 +555,69 @@
       "title": "Rien n'est envoyé sans vous",
       "body": "Quand vous cliquez sur Postuler, l'application adapte votre CV et rédige la lettre, puis vérifie qu'aucun fait n'est inventé. Avec la relecture activée, vous validez chaque candidature avant l'envoi."
     }
+  },
+  "picker": {
+    "custom": "Utiliser « {{text}} » tel quel",
+    "dialCode": "Indicatif pays",
+    "phonePlaceholder": "6 12 34 56 78",
+    "phoneCheck": "Ce numéro semble incomplet pour {{dial}}. Vérifiez l'indicatif.",
+    "phoneNumber": "Numéro de téléphone"
+  },
+  "lists": {
+    "level": {
+      "Native": "Langue maternelle",
+      "C2": "C2, maîtrise",
+      "C1": "C1, avancé",
+      "B2": "B2, intermédiaire supérieur",
+      "B1": "B1, intermédiaire",
+      "A2": "A2, élémentaire",
+      "A1": "A1, débutant"
+    },
+    "notice": {
+      "none": "Aucun, disponible tout de suite",
+      "w1": "1 semaine",
+      "w2": "2 semaines",
+      "m1": "1 mois",
+      "m2": "2 mois",
+      "m3": "3 mois"
+    },
+    "start": {
+      "now": "Immédiatement",
+      "w2": "Dans 2 semaines",
+      "m1": "Dans 1 mois",
+      "m2": "Dans 2 mois"
+    },
+    "salary": {
+      "negotiable": "Négociable"
+    },
+    "link": {
+      "portfolio": "Portfolio",
+      "website": "Site personnel"
+    },
+    "question": {
+      "sponsorship": "Aurez-vous besoin, maintenant ou plus tard, d'un parrainage de visa ?",
+      "authorized": "Êtes-vous autorisé(e) à travailler dans ce pays ?",
+      "relocate": "Êtes-vous prêt(e) à déménager ?",
+      "remote": "Pouvez-vous travailler à distance ?",
+      "start": "Quand pouvez-vous commencer ?",
+      "notice": "Quel est votre préavis ?",
+      "salary": "Quelles sont vos prétentions salariales ?",
+      "experience": "Combien d'années d'expérience pertinente avez-vous ?",
+      "english": "Quel est votre niveau d'anglais ?",
+      "french": "Quel est votre niveau de français ?",
+      "italian": "Quel est votre niveau d'italien ?",
+      "licence": "Avez-vous le permis de conduire ?",
+      "hours": "Combien d'heures par semaine pouvez-vous travailler ?",
+      "why": "Pourquoi voulez-vous travailler ici ?"
+    }
+  },
+  "external": {
+    "title": "LinkedIn, Indeed et Google Jobs",
+    "subtitle": "Ces sites n'autorisent pas les applications à lire leurs offres : vous y cherchez vous-même. L'app ouvre votre recherche, puis classe et prépare les offres que vous collez ici.",
+    "searchTitle": "Ouvrir votre recherche",
+    "searchHint": "S'ouvre dans votre navigateur avec ces filtres déjà appliqués.",
+    "jobTitle": "Rechercher",
+    "country": "Pays",
+    "open": "Ouvrir {{site}}"
   }
 }

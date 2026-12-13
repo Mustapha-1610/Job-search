@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
 export type Page =
-  'search' | 'results' | 'saved' | 'applications' | 'sources' | 'profile' | 'settings'
+  'search' | 'results' | 'saved' | 'applications' | 'external' | 'sources' | 'profile' | 'settings'
 
 interface NavState {
   page: Page

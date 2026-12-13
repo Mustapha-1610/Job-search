@@ -468,6 +468,16 @@ export class Repo {
       .get()
   }
 
+  /** Every score of a job, with the target's label. */
+  scoresForJob(jobId: number): { score: number; grade: string; targetLabel: string }[] {
+    return this.db
+      .select({ score: t.jobScore.score, grade: t.jobScore.grade, targetLabel: t.jobTarget.label })
+      .from(t.jobScore)
+      .innerJoin(t.jobTarget, eq(t.jobTarget.id, t.jobScore.targetId))
+      .where(eq(t.jobScore.jobId, jobId))
+      .all()
+  }
+
   saveScore(s: JobScore, promptVersion: string, model: string): void {
     const values = {
       jobId: s.jobId,

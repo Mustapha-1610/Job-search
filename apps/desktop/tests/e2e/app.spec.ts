@@ -68,6 +68,11 @@ test('profile, CV import and job target', async () => {
   await page.getByLabel('First name').fill('Alex')
   await page.getByLabel('Last name').fill('Martin')
   await page.getByLabel('Email').fill('alex@example.com')
+  // Country is picked from a searchable list; the phone gets that country's code.
+  await page.getByRole('combobox', { name: 'Country', exact: true }).fill('ital')
+  await page.getByRole('option', { name: 'Italy' }).click()
+  await page.getByLabel('Phone number').fill('333 123 4567')
+  await expect(page.getByRole('combobox', { name: 'Country code' })).toHaveValue('IT +39')
   await page.getByRole('button', { name: 'Save profile' }).click()
   await expect(
     page.getByTestId('page').getByRole('button', { name: 'Saved', exact: true })
@@ -87,10 +92,23 @@ test('profile, CV import and job target', async () => {
 
   await page.getByRole('tab', { name: 'Job targets' }).click()
   await page.getByRole('button', { name: 'New target' }).first().click()
-  await page.getByLabel('Name', { exact: true }).fill('Customer support')
+  await page.getByLabel('Name', { exact: true }).fill('customer supp')
+  await page.getByRole('option', { name: 'Customer support agent' }).click()
+  // Related standard titles can be added with one click.
+  await page
+    .getByTestId('related-titles')
+    .getByRole('button', { name: /Technical support/ })
+    .click()
+  await expect(page.getByText('Technical support specialist', { exact: true })).toBeVisible()
   await page.getByLabel('CV').selectOption({ label: 'Support CV' })
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(page.getByText('Customer support')).toBeVisible()
+  await expect(page.getByText('Customer support agent', { exact: true })).toBeVisible()
+  const profile = await page.evaluate(async () => {
+    const r = await (window as unknown as { api: RendererApi }).api.invoke('profile:get')
+    return r.ok ? r.data : null
+  })
+  expect(profile?.country).toBe('Italy')
+  expect(profile?.phone).toBe('+39 333 123 4567')
 })
 
 test('sources page checks LinkedIn as manual only', async () => {
@@ -103,7 +121,8 @@ test('sources page checks LinkedIn as manual only', async () => {
 })
 
 test('a pasted job goes through the writing pipeline to review', async () => {
-  await page.getByRole('button', { name: 'Add a job' }).click()
+  await page.getByTestId('nav-external').click()
+  await expect(page.getByRole('button', { name: 'Open LinkedIn' })).toBeVisible()
   await page.getByLabel('Job link').fill('https://example.com/jobs/support-engineer')
   await page.getByLabel('Job title').fill('Support Engineer')
   await page.getByLabel('Company', { exact: true }).fill('Acme Robotics')

@@ -7,8 +7,10 @@ import { findTitle } from '@shared/jobTitles'
  */
 export function targetKeywords(t: JobTarget): string[] {
   const own = t.keywords.length > 0 ? t.keywords : [t.label]
-  const std = findTitle(t.label)
-  return std ? [...new Set([...own, ...std.terms])] : own
+  // The label and any keyword that is itself a standard title ("Backend developer"
+  // added from the related titles) bring the words sites use for them.
+  const terms = [t.label, ...t.keywords].flatMap((k) => findTitle(k)?.terms ?? [])
+  return [...new Set([...own, ...terms])]
 }
 
 /** Cheap pre-filter: does the job plausibly match the target? */

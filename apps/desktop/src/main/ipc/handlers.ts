@@ -354,6 +354,12 @@ export function createHandlers(ctx: HandlerContext): IpcHandlers {
       return { jobId: id, manualOnly: applyMode === 'manual' }
     },
 
+    'jobs:rankNow': async (jobId) => {
+      await ctx.search.rankNow([jobId])
+      const best = repo.scoresForJob(jobId).sort((a, b) => b.score - a.score)[0]
+      return best ? { grade: best.grade, score: best.score, target: best.targetLabel } : null
+    },
+
     'apply:start': ({ jobIds, allowDuplicate }) => ctx.apply.start(jobIds, allowDuplicate),
     'apply:list': () => repo.listApplications(),
     'apply:get': (id) => repo.listApplications().find((a) => a.id === id) ?? null,

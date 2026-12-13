@@ -16,10 +16,30 @@ import {
   PageHeader,
   Select,
   Tabs,
-  TagInput,
   Textarea
 } from '../components/ui'
+import {
+  Combobox,
+  CountryPicker,
+  PhoneInput,
+  TagPicker,
+  countryCodeFor,
+  useCountryOptions
+} from '../components/pickers'
 import { call, useIpc } from '../lib/api'
+import {
+  EXCLUDE_OPTIONS,
+  keywordOptionsFor,
+  useLanguageOptions,
+  useLevelOptions,
+  useLinkLabelOptions,
+  useNoticeOptions,
+  useQuestionOptions,
+  useSalaryOptions,
+  useStartOptions,
+  useTitleOptions
+} from '../lib/lists'
+import { JOB_TITLES, findTitle, titleName } from '@shared/jobTitles'
 import { countryName } from '../lib/format'
 
 const CAN_WORK: CanWork[] = [
@@ -77,6 +97,13 @@ function useProfileDraft() {
 function ProfileForm() {
   const { t } = useTranslation()
   const { draft: p, setDraft, save, saved } = useProfileDraft()
+  const countryOptions = useCountryOptions()
+  const startOptions = useStartOptions()
+  const noticeOptions = useNoticeOptions()
+  const salaryOptions = useSalaryOptions()
+  const linkOptions = useLinkLabelOptions()
+  const languageOptions = useLanguageOptions()
+  const levelOptions = useLevelOptions()
   if (!p) return null
   const set = <K extends keyof Profile>(k: K, v: Profile[K]): void => setDraft({ ...p, [k]: v })
   const text = (
@@ -112,7 +139,11 @@ function ProfileForm() {
             <Input type="email" {...text('email')} />
           </Field>
           <Field label={t('profile.phone')}>
-            <Input {...text('phone')} />
+            <PhoneInput
+              value={p.phone}
+              onChange={(v) => set('phone', v)}
+              defaultCountry={countryCodeFor(p.country, countryOptions)}
+            />
           </Field>
           <Field label={t('profile.address')} className="md:col-span-2">
             <Input {...text('address')} />
@@ -121,19 +152,34 @@ function ProfileForm() {
             <Input {...text('city')} />
           </Field>
           <Field label={t('profile.country')}>
-            <Input {...text('country')} />
+            <CountryPicker value={p.country} onChange={(v) => set('country', v)} />
           </Field>
           <Field label={t('profile.nationality')}>
-            <Input {...text('nationality')} />
+            <CountryPicker value={p.nationality} onChange={(v) => set('nationality', v)} />
           </Field>
           <Field label={t('profile.startDate')} hint={t('profile.startDateHint')}>
-            <Input {...text('startDate')} />
+            <Combobox
+              value={p.startDate}
+              options={startOptions}
+              allowCustom
+              onChange={(v) => set('startDate', v)}
+            />
           </Field>
           <Field label={t('profile.noticePeriod')} hint={t('profile.optional')}>
-            <Input {...text('noticePeriod')} />
+            <Combobox
+              value={p.noticePeriod}
+              options={noticeOptions}
+              allowCustom
+              onChange={(v) => set('noticePeriod', v)}
+            />
           </Field>
           <Field label={t('profile.salary')} hint={t('profile.salaryHint')}>
-            <Input {...text('salaryExpectation')} />
+            <Combobox
+              value={p.salaryExpectation}
+              options={salaryOptions}
+              allowCustom
+              onChange={(v) => set('salaryExpectation', v)}
+            />
           </Field>
         </div>
       </Card>
@@ -154,14 +200,17 @@ function ProfileForm() {
           )}
           {p.links.map((l, i) => (
             <div key={i} className="flex gap-2">
-              <Input
-                className="w-40"
+              <Combobox
+                className="w-44 shrink-0"
                 placeholder={t('profile.linkLabel')}
+                ariaLabel={t('profile.linkLabel')}
                 value={l.label}
-                onChange={(e) =>
+                options={linkOptions}
+                allowCustom
+                onChange={(v) =>
                   set(
                     'links',
-                    p.links.map((x, j) => (j === i ? { ...x, label: e.target.value } : x))
+                    p.links.map((x, j) => (j === i ? { ...x, label: v } : x))
                   )
                 }
               />
@@ -208,23 +257,31 @@ function ProfileForm() {
         <div className="grid grid-cols-1 gap-2 p-5">
           {p.languages.map((l, i) => (
             <div key={i} className="flex gap-2">
-              <Input
+              <Combobox
+                className="flex-1"
                 placeholder={t('profile.language')}
+                ariaLabel={t('profile.language')}
                 value={l.language}
-                onChange={(e) =>
+                options={languageOptions}
+                allowCustom
+                onChange={(v) =>
                   set(
                     'languages',
-                    p.languages.map((x, j) => (j === i ? { ...x, language: e.target.value } : x))
+                    p.languages.map((x, j) => (j === i ? { ...x, language: v } : x))
                   )
                 }
               />
-              <Input
+              <Combobox
+                className="flex-1"
                 placeholder={t('profile.level')}
+                ariaLabel={t('profile.level')}
                 value={l.level}
-                onChange={(e) =>
+                options={levelOptions}
+                allowCustom
+                onChange={(v) =>
                   set(
                     'languages',
-                    p.languages.map((x, j) => (j === i ? { ...x, level: e.target.value } : x))
+                    p.languages.map((x, j) => (j === i ? { ...x, level: v } : x))
                   )
                 }
               />
@@ -271,29 +328,20 @@ function ProfileForm() {
           )}
           {p.workAuthorizations.map((w, i) => (
             <div key={i} className="flex flex-wrap items-center gap-2">
-              <Select
+              <Combobox
                 className="w-56"
-                aria-label={t('profile.rightsCountry')}
+                ariaLabel={t('profile.rightsCountry')}
                 value={w.country}
-                onChange={(e) =>
+                options={countryOptions.filter(
+                  (o) => o.value === w.country || !usedCountries.has(o.value)
+                )}
+                onChange={(v) =>
                   set(
                     'workAuthorizations',
-                    p.workAuthorizations.map((x, j) =>
-                      j === i ? { ...x, country: e.target.value } : x
-                    )
+                    p.workAuthorizations.map((x, j) => (j === i ? { ...x, country: v } : x))
                   )
                 }
-              >
-                {ALL_COUNTRIES.filter(
-                  (c) => c !== 'REMOTE' && (c === w.country || !usedCountries.has(c))
-                )
-                  .sort((a, b) => countryName(a).localeCompare(countryName(b)))
-                  .map((c) => (
-                    <option key={c} value={c}>
-                      {countryName(c)}
-                    </option>
-                  ))}
-              </Select>
+              />
               <Select
                 className="w-64"
                 aria-label={`${t('profile.rightsRule')}: ${countryName(w.country)}`}
@@ -380,6 +428,7 @@ function ProfileForm() {
 function SavedAnswers() {
   const { t } = useTranslation()
   const { draft: p, setDraft, save, saved } = useProfileDraft()
+  const questionOptions = useQuestionOptions()
   if (!p) return null
   const update = (answers: Profile['savedAnswers']): void =>
     setDraft({ ...p, savedAnswers: answers })
@@ -408,15 +457,15 @@ function SavedAnswers() {
             className="grid grid-cols-1 gap-2 rounded-lg border border-slate-200 p-3 dark:border-slate-700"
           >
             <div className="flex gap-2">
-              <Input
+              <Combobox
+                className="flex-1"
                 placeholder={t('answers.question')}
+                ariaLabel={t('answers.question')}
                 value={a.question}
-                onChange={(e) =>
-                  update(
-                    p.savedAnswers.map((x) =>
-                      x.id === a.id ? { ...x, question: e.target.value } : x
-                    )
-                  )
+                options={questionOptions}
+                allowCustom
+                onChange={(v) =>
+                  update(p.savedAnswers.map((x) => (x.id === a.id ? { ...x, question: v } : x)))
                 }
               />
               <Button
@@ -759,6 +808,16 @@ function TargetsManager() {
   const cvs = useIpc('cv:list')
   const [editing, setEditing] = useState<Partial<JobTarget> | null>(null)
   const refresh = (): void => void qc.invalidateQueries({ queryKey: ['targets:list'] })
+  const { i18n } = useTranslation()
+  const titleOptions = useTitleOptions()
+  // Other standard titles in the same family, to widen the search with one click.
+  const picked = findTitle(editing?.label ?? '')
+  const related = picked
+    ? JOB_TITLES.filter((x) => x.family === picked.family && x.id !== picked.id)
+        .map((x) => titleName(x, i18n.language))
+        .filter((n) => !(editing?.keywords ?? []).includes(n))
+        .slice(0, 6)
+    : []
   return (
     <div className="grid grid-cols-1 gap-5">
       <Card>
@@ -819,24 +878,50 @@ function TargetsManager() {
         <Card>
           <CardHeader title={editing.id ? t('targets.edit') : t('targets.add')} />
           <div className="grid grid-cols-1 gap-4 p-5">
-            <Field label={t('targets.label')}>
-              <Input
+            <Field label={t('targets.label')} hint={t('targets.labelHint')}>
+              <Combobox
                 placeholder={t('targets.labelPlaceholder')}
                 value={editing.label ?? ''}
-                onChange={(e) => setEditing({ ...editing, label: e.target.value })}
+                options={titleOptions}
+                allowCustom
+                onChange={(v) => setEditing({ ...editing, label: v })}
               />
             </Field>
+            {related.length > 0 && (
+              <div
+                className="-mt-2 flex flex-wrap items-center gap-1.5"
+                data-testid="related-titles"
+              >
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {t('targets.related')}
+                </span>
+                {related.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    className="rounded-full border border-slate-300 px-2.5 py-0.5 text-xs hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
+                    onClick={() =>
+                      setEditing({ ...editing, keywords: [...(editing.keywords ?? []), r] })
+                    }
+                  >
+                    + {r}
+                  </button>
+                ))}
+              </div>
+            )}
             <Field label={t('targets.keywords')} hint={t('targets.keywordsHint')}>
-              <TagInput
+              <TagPicker
                 value={editing.keywords ?? []}
                 onChange={(v) => setEditing({ ...editing, keywords: v })}
+                suggestions={keywordOptionsFor(editing.label ?? '')}
                 placeholder={t('targets.keywordsPlaceholder')}
               />
             </Field>
             <Field label={t('targets.exclude')}>
-              <TagInput
+              <TagPicker
                 value={editing.excludeKeywords ?? []}
                 onChange={(v) => setEditing({ ...editing, excludeKeywords: v })}
+                suggestions={EXCLUDE_OPTIONS}
                 placeholder={t('targets.excludePlaceholder')}
               />
             </Field>

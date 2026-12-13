@@ -1,0 +1,17 @@
+name: Scout job sources
+on:
+  push:
+    branches: [claude/remote-filter-ollama]
+    paths: ["scripts/scout/**", ".github/workflows/scout.yml"]
+permissions:
+  contents: read
+jobs:
+  scout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: node scripts/scout/remote.mjs

@@ -968,23 +968,32 @@ export const navNorway: SourceConnector = {
       'if-modified-since': since.toUTCString()
     }
     let url: string | null = 'https://pam-stilling-feed.nav.no/api/v1/feed'
+    type NavPage = {
+      next_url?: string | null
+      items?: {
+        id: string
+        url?: string
+        title?: string
+        date_modified?: string
+        _feed_entry?: {
+          uuid?: string
+          status?: string
+          businessName?: string
+          municipal?: string
+          sistEndret?: string
+        }
+      }[]
+    }
     for (let page = 0; url && page < 10; page++) {
-      const res: {
-        next_url?: string | null
-        items?: {
-          id: string
-          url?: string
-          title?: string
-          date_modified?: string
-          _feed_entry?: {
-            uuid?: string
-            status?: string
-            businessName?: string
-            municipal?: string
-            sistEndret?: string
-          }
-        }[]
-      } = await ctx.fetchJson(url, { headers })
+      const res: NavPage | null = await ctx
+        .fetchJson<NavPage>(url, { headers })
+        .catch((err: unknown) => {
+          // A later page failing ends the run with the jobs found so far.
+          if (page === 0) throw err
+          ctx.log(`nav: stopped paging (${err instanceof Error ? err.message : String(err)})`)
+          return null
+        })
+      if (!res) break
       for (const it of res.items ?? []) {
         const e = it._feed_entry ?? {}
         if (e.status && e.status !== 'ACTIVE') continue

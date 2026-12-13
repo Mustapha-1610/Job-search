@@ -10,3 +10,5 @@ playwright-report
 live-bad-boards.json
 tests/fixtures/sources
 tests/fixtures/ats
+data/companies.json
+data/board-candidates.json

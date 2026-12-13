@@ -14,7 +14,13 @@ export const FIXTURE_DIR = join(__dirname, '../fixtures/sources')
 
 /** Cuts long arrays to `keep` items and long strings to 1500 characters. */
 export function trim(value: unknown, keep = 4, depth = 0): unknown {
-  if (Array.isArray(value)) return value.slice(0, keep).map((v) => trim(v, keep, depth + 1))
+  if (Array.isArray(value)) {
+    // Prefer live items (lists such as Simplify's mark closed ones with active: false).
+    const live = value.filter(
+      (v) => !(v && typeof v === 'object' && (v as { active?: unknown }).active === false)
+    )
+    return (live.length ? live : value).slice(0, keep).map((v) => trim(v, keep, depth + 1))
+  }
   if (typeof value === 'string') return value.length > 1500 ? `${value.slice(0, 1500)}…` : value
   if (value && typeof value === 'object' && depth < 8)
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, trim(v, keep, depth + 1)]))

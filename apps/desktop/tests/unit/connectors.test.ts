@@ -40,11 +40,21 @@ function checkJob(j: NormalizedJob, sourceId: string): void {
 describe('connectors replay recorded answers', () => {
   for (const c of builtInConnectors(() => []).filter((c) => c.id !== 'boards')) {
     it.runIf(hasFixture(c.id))(`${c.id} yields valid jobs`, async () => {
-      const ctx = createContext(new AbortController().signal, () => {}, replayFetch(c.id))
+      // National sources only answer for their own countries. Recordings keep only a few
+      // items per answer, which may hold no "support" job: then replay without the keyword.
+      const countries = c.regions === 'global' ? query.countries : c.regions.slice(0, 10)
       const jobs: NormalizedJob[] = []
-      // RemoteOK has no server-side search, so the trimmed recording may hold no "support" job.
-      const q = c.id === 'remoteok' ? { ...query, keywords: [] } : query
-      for await (const j of c.search(q, ctx)) jobs.push(j)
+      // Last try: any country, since feeds often leave the location out.
+      const tries: Pick<SearchQuery, 'keywords' | 'countries'>[] = [
+        { keywords: query.keywords, countries },
+        { keywords: [], countries },
+        { keywords: [], countries: [] }
+      ]
+      for (const t of tries) {
+        const ctx = createContext(new AbortController().signal, () => {}, replayFetch(c.id))
+        for await (const j of c.search({ ...query, ...t }, ctx)) jobs.push(j)
+        if (jobs.length) break
+      }
       expect(jobs.length).toBeGreaterThan(0)
       for (const j of jobs) checkJob(j, c.id)
     })

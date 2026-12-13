@@ -424,8 +424,7 @@ export const freeWork: SourceConnector = {
     for (const term of words(q, 1, 3)) {
       const params = new URLSearchParams({
         page: '1',
-        itemsPerPage: '50',
-        'order[publishedAt]': 'desc'
+        itemsPerPage: '30'
       })
       if (term) params.set('searchKeywords', term)
       if (countries.length === 1) params.set('locations', `${countries[0]!.toLowerCase()}~~~`)

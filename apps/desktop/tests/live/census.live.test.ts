@@ -106,7 +106,7 @@ describe.runIf(process.env.JF_CENSUS)('board census', () => {
             continue
           }
           kept.push({
-            company: b.company,
+            company: b.company.replace(/\s+/g, ' ').trim(),
             ats: b.ats,
             slug: b.slug,
             countries,

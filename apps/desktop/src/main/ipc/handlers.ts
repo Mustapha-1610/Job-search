@@ -311,6 +311,14 @@ export function createHandlers(ctx: HandlerContext): IpcHandlers {
       repo.setSource(id, enabled, state?.config, state?.addedByUser ?? false)
       return true
     },
+    'sources:toggleMany': ({ ids, enabled }) => {
+      const states = repo.sourceStates()
+      for (const id of ids) {
+        const state = states.get(id)
+        repo.setSource(id, enabled, state?.config, state?.addedByUser ?? false)
+      }
+      return true
+    },
     'sources:remove': (id) => {
       repo.removeSource(id)
       return true

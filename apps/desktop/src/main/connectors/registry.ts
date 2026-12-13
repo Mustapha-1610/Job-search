@@ -4,6 +4,8 @@ import { eures } from './eures'
 import { baJobsuche, jobtech } from './national'
 import { himalayas, jobicy, remoteok, remotive } from './remote'
 import type { CompanyBoard, ConnectorContext, SourceConnector } from './types'
+import type { DropReason } from '@shared/types'
+import { explainQuery } from './util'
 
 export function builtInConnectors(extraBoards: () => CompanyBoard[]): SourceConnector[] {
   return [
@@ -37,7 +39,8 @@ const UA = 'JobFinder/0.2 (desktop job search app; +https://github.com/Mustapha-
 export function createContext(
   signal: AbortSignal,
   log: (m: string) => void,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  onDrop: (reason: DropReason) => void = () => {}
 ): ConnectorContext {
   const request = async (url: string, init?: RequestInit): Promise<Response> => {
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -66,6 +69,11 @@ export function createContext(
   return {
     signal,
     log,
+    keep: (job, q) => {
+      const reason = explainQuery(job, q)
+      if (reason) onDrop(reason)
+      return reason === null
+    },
     fetchJson: async <T>(url: string, init?: RequestInit) =>
       (await (await request(url, init)).json()) as T,
     fetchText: async (url, init) => (await request(url, init)).text()

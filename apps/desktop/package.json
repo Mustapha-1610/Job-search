@@ -37,6 +37,7 @@
     "drizzle-orm": "^0.45.4",
     "electron-updater": "^6.8.11",
     "fast-xml-parser": "^5.12.1",
+    "libphonenumber-js": "^1.13.18",
     "mammoth": "^1.13.1",
     "unpdf": "^3.1.0",
     "zod": "^4.6.7"

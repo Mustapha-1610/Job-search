@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { findTitle } from '@shared/jobTitles'
 import type { JobTarget, SearchFilters, SearchStatus, SourceProgress } from '@shared/types'
 import { MAX_COUNTRIES } from '@shared/types'
 import type { Repo } from '../db/repo'
@@ -48,7 +49,15 @@ export function buildQuery(filters: SearchFilters, targets: JobTarget[]): Search
     excludeKeywords: [
       ...new Set([...filters.excludeKeywords, ...chosen.flatMap((t) => t.excludeKeywords)])
     ],
-    since: days ? new Date(Date.now() - days * 86_400_000) : null
+    since: days ? new Date(Date.now() - days * 86_400_000) : null,
+    titles: chosen.map((t) => {
+      const std = findTitle(t.label)
+      return {
+        terms: [...new Set([...targetKeywords(t), ...filters.includeKeywords])],
+        remotive: std?.remotive,
+        family: std?.family
+      }
+    })
   }
 }
 
@@ -129,7 +138,15 @@ export class SearchService {
       connectors.map(async (c, i) => {
         const p = this.status.sources[i]!
         p.state = 'running'
-        const ctx = createContext(signal, (m) => (p.message = m), this.deps.fetchImpl)
+        const ctx = createContext(
+          signal,
+          (m) => (p.message = m),
+          this.deps.fetchImpl,
+          (reason) => {
+            p.dropped ??= {}
+            p.dropped[reason] = (p.dropped[reason] ?? 0) + 1
+          }
+        )
         try {
           for await (const raw of c.search(q, ctx)) {
             if (signal.aborted) break

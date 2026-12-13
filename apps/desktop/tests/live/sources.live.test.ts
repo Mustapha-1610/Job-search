@@ -18,7 +18,8 @@ const query = (countries: string[]): SearchQuery => ({
   includeKeywords: [],
   excludeKeywords: [],
   keywords: ['support', 'developer', 'engineer', 'customer'],
-  since: new Date(Date.now() - 30 * 86_400_000)
+  since: new Date(Date.now() - 30 * 86_400_000),
+  titles: []
 })
 
 const ctx = () => createContext(AbortSignal.timeout(240_000), (m) => console.log(m))

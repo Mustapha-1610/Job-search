@@ -2,15 +2,7 @@ import * as cheerio from 'cheerio'
 import { XMLParser } from 'fast-xml-parser'
 import { findJsonLdJobs } from '../platform/check'
 import type { SourceConnector } from './types'
-import {
-  countryFor,
-  finish,
-  matchesQuery,
-  stripHtml,
-  toEmployment,
-  toWorkMode,
-  isoDate
-} from './util'
+import { countryFor, finish, stripHtml, toEmployment, toWorkMode, isoDate } from './util'
 
 export interface UserSourceConfig {
   kind: 'jsonld' | 'rss'
@@ -80,7 +72,7 @@ export function userSourceConnector(id: string, cfg: UserSourceConfig): SourceCo
             },
             'manual'
           )
-          if (matchesQuery(job, q)) yield job
+          if (ctx.keep(job, q)) yield job
         }
         return
       }
@@ -155,7 +147,7 @@ export function userSourceConnector(id: string, cfg: UserSourceConfig): SourceCo
             },
             'manual'
           )
-          if (matchesQuery(job, q)) yield job
+          if (ctx.keep(job, q)) yield job
         }
       }
     }

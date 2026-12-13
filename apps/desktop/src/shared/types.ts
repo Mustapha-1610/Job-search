@@ -267,7 +267,11 @@ export interface SourceProgress {
   state: 'pending' | 'running' | 'done' | 'failed' | 'skipped'
   found: number
   message: string
+  /** Jobs the source returned that the filters removed, by filter. */
+  dropped?: Partial<Record<DropReason, number>>
 }
+
+export type DropReason = 'date' | 'country' | 'workMode' | 'employment' | 'excluded' | 'keywords'
 
 export interface SearchStatus {
   runId: number | null

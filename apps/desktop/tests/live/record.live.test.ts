@@ -17,7 +17,8 @@ const query: SearchQuery = {
   includeKeywords: [],
   excludeKeywords: [],
   keywords: ['support'],
-  since: new Date(Date.now() - 30 * 86_400_000)
+  since: new Date(Date.now() - 30 * 86_400_000),
+  titles: []
 }
 
 describe.runIf(process.env.JF_RECORD)('record source fixtures', () => {

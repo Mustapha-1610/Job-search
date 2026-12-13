@@ -1,4 +1,4 @@
-import type { EmploymentType, WorkMode } from '@shared/types'
+import type { DropReason, EmploymentType, WorkMode } from '@shared/types'
 import { guessCountry } from '@shared/countries'
 import { detectAts, applyModeFor } from './ats'
 import type { NormalizedJob, SearchQuery } from './types'
@@ -82,35 +82,67 @@ export function salaryText(
   return `${range} ${currency ?? ''} / ${period}`.replace(/\s+/g, ' ').trim()
 }
 
-/** Fills apply mode/ATS from the apply URL. */
+const INTERN_TITLE =
+  /\b(intern|interns|internship|trainee|stage|stagiaire|alternance|alternant|tirocinio|tirocinante|stagista|praktikum|praktikant|werkstudent|working student|becario|prácticas|graduate program)\b/i
+const PART_TITLE =
+  /\b(part[- ]?time|teilzeit|temps partiel|tempo parziale|mi-temps|minijob|media jornada)\b/i
+const PART_TEXT =
+  /\b(part[- ]?time (role|position|job|contract)|this is a part[- ]?time|\d{1,2}\s?(-|to)\s?\d{1,2} hours (per|a|\/) week|teilzeit|temps partiel|tempo parziale)\b/i
+const INTERN_TEXT =
+  /\b(this is an? (paid |unpaid |\d+-month )?internship|paid internship|unpaid internship|internship program|stage de fin d'études|tirocinio curriculare|tirocinio extracurriculare)\b/i
+
+/**
+ * Feeds label most jobs "full-time" even when the title says "Intern" or
+ * "Part-time", so the title wins, then the feed's label, then clear phrases in the text.
+ */
+export function refineEmployment(
+  type: NormalizedJob['employmentType'],
+  title: string,
+  description: string
+): NormalizedJob['employmentType'] {
+  if (INTERN_TITLE.test(title)) return 'internship'
+  if (PART_TITLE.test(title)) return 'part_time'
+  if (type !== 'unknown') return type
+  const text = description.slice(0, 4000)
+  if (INTERN_TEXT.test(text)) return 'internship'
+  if (PART_TEXT.test(text)) return 'part_time'
+  return type
+}
+
+/** Fills apply mode/ATS from the apply URL and fixes the employment type from the title. */
 export function finish(
   job: Omit<NormalizedJob, 'atsType' | 'applyMode'>,
   fallback: NormalizedJob['applyMode']
 ): NormalizedJob {
   const atsType = detectAts(job.applyUrl || job.url)
-  return { ...job, atsType, applyMode: atsType === 'unknown' ? fallback : applyModeFor(atsType) }
+  return {
+    ...job,
+    employmentType: refineEmployment(job.employmentType, job.title, job.description),
+    atsType,
+    applyMode: atsType === 'unknown' ? fallback : applyModeFor(atsType)
+  }
 }
 
-/** Shared client-side filtering for sources that can't filter server-side. */
-export function matchesQuery(job: NormalizedJob, q: SearchQuery): boolean {
-  if (q.since && job.postedAt && new Date(job.postedAt) < q.since) return false
+/** Why a job does not match the search, or null when it matches. */
+export function explainQuery(job: NormalizedJob, q: SearchQuery): DropReason | null {
+  if (q.since && job.postedAt && new Date(job.postedAt) < q.since) return 'date'
   if (q.countries.length > 0) {
     const okCountry =
       q.countries.includes(job.country) ||
       (job.workMode === 'remote' && (q.countries.includes('REMOTE') || job.country === 'REMOTE'))
-    if (!okCountry) return false
+    if (!okCountry) return 'country'
   }
   if (q.workModes.length > 0 && job.workMode !== 'unknown' && !q.workModes.includes(job.workMode))
-    return false
+    return 'workMode'
   if (
     q.employmentTypes.length > 0 &&
     job.employmentType !== 'unknown' &&
     !q.employmentTypes.includes(job.employmentType)
   ) {
-    return false
+    return 'employment'
   }
-  const hay = `${job.title} ${job.description}`.toLowerCase()
-  if (q.excludeKeywords.some((k) => k && hay.includes(k.toLowerCase()))) return false
+  const hay = ` ${job.title} ${job.description} `.toLowerCase()
+  if (q.excludeKeywords.some((k) => k && hay.includes(k.toLowerCase()))) return 'excluded'
   if (q.keywords.length > 0) {
     const title = job.title.toLowerCase()
     const hit = q.keywords.some((k) => {
@@ -120,9 +152,14 @@ export function matchesQuery(job: NormalizedJob, q: SearchQuery): boolean {
         .filter((w) => w.length > 2)
       return words.length > 0 && words.every((w) => title.includes(w) || hay.includes(` ${w} `))
     })
-    if (!hit) return false
+    if (!hit) return 'keywords'
   }
-  return true
+  return null
+}
+
+/** Shared client-side filtering for sources that can't filter server-side. */
+export function matchesQuery(job: NormalizedJob, q: SearchQuery): boolean {
+  return explainQuery(job, q) === null
 }
 
 /** Parses a date from a job feed; returns null instead of throwing on odd formats. */

@@ -1,7 +1,7 @@
 import { withLocalKeywords } from '../search/keywords'
 import { EURES_COUNTRIES } from '@shared/countries'
-import type { SourceConnector } from './types'
-import { finish, matchesQuery, stripHtml, toEmployment, isoDate } from './util'
+import { topTerms, type SourceConnector } from './types'
+import { finish, stripHtml, toEmployment, isoDate } from './util'
 
 const API = 'https://europa.eu/eures/api/jv-searchengine/public'
 
@@ -55,7 +55,7 @@ export const eures: SourceConnector = {
     const keywords =
       q.keywords.length > 0
         ? [
-            ...q.keywords.slice(0, 3),
+            ...topTerms(q, 2, 4),
             ...withLocalKeywords(q.keywords, q.countries).slice(q.keywords.length)
           ].slice(0, 6)
         : ['']
@@ -123,7 +123,7 @@ export const eures: SourceConnector = {
             },
             'manual'
           )
-          if (matchesQuery(job, { ...q, keywords: [] })) yield job
+          if (ctx.keep(job, { ...q, keywords: [] })) yield job
         }
         if ((res.jvs?.length ?? 0) < 50) break
       }

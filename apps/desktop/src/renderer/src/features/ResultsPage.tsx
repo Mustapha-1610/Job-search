@@ -71,7 +71,7 @@ export function ResultsPage() {
   const [checked, setChecked] = useState<Set<number>>(new Set())
   const [hideIneligible, setHideIneligible] = useState(true)
   // C by default, so "Apply to all" never queues poor matches unless the user widens it.
-  const [minGrade, setMinGrade] = useState('C')
+  const [minGrade, setMinGrade] = useState('E')
   const [text, setText] = useState('')
 
   const jobs = useMemo(() => results.data?.jobs ?? [], [results.data])

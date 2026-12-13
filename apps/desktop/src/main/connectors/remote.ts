@@ -1,13 +1,5 @@
-import type { SourceConnector } from './types'
-import {
-  countryFor,
-  finish,
-  matchesQuery,
-  salaryText,
-  stripHtml,
-  toEmployment,
-  isoDate
-} from './util'
+import { topTerms, type SourceConnector } from './types'
+import { countryFor, finish, salaryText, stripHtml, toEmployment, isoDate } from './util'
 
 const anyRemote = (): boolean => true
 
@@ -21,8 +13,10 @@ export const remotive: SourceConnector = {
   credit: 'Remotive',
   covers: anyRemote,
   async *search(q, ctx) {
-    // Remotive allows at most 2 requests a minute: one request per search, no keyword fan-out.
-    const search = q.keywords[0] ? `&search=${encodeURIComponent(q.keywords[0])}` : ''
+    // Remotive allows at most 2 requests a minute and its free feed is small, so
+    // one request for the whole feed (or the target's category), filtered here.
+    const cats = [...new Set(q.titles.map((t) => t.remotive).filter(Boolean))]
+    const search = cats.length === 1 ? `&category=${cats[0]}` : ''
     const res = await ctx.fetchJson<{
       jobs: {
         id: number
@@ -56,8 +50,7 @@ export const remotive: SourceConnector = {
         },
         'manual'
       )
-      if (matchesQuery(job, { ...q, countries: [...q.countries, 'REMOTE'], keywords: [] }))
-        yield job
+      if (ctx.keep(job, { ...q, countries: [...q.countries, 'REMOTE'] })) yield job
     }
   }
 }
@@ -72,50 +65,62 @@ export const himalayas: SourceConnector = {
   credit: 'Himalayas',
   covers: anyRemote,
   async *search(q, ctx) {
-    const terms = q.keywords.length > 0 ? q.keywords.slice(0, 3) : ['']
+    // Search answers 20 jobs a page; read pages until jobs get older than the
+    // chosen window (at most 5 pages a word, 4 words).
+    const terms = q.titles.length > 0 || q.keywords.length > 0 ? topTerms(q, 2, 4) : ['']
+    const seen = new Set<string>()
     for (const term of terms) {
-      const url = term
-        ? `https://himalayas.app/jobs/api/search?q=${encodeURIComponent(term)}&sort=recent`
-        : 'https://himalayas.app/jobs/api?limit=20'
-      const res = await ctx.fetchJson<{
-        jobs: {
-          title: string
-          companyName: string
-          employmentType?: string
-          minSalary?: number | null
-          maxSalary?: number | null
-          currency?: string | null
-          locationRestrictions?: string[]
-          description?: string
-          excerpt?: string
-          pubDate?: number
-          applicationLink: string
-          guid: string
-        }[]
-      }>(url)
-      for (const r of res.jobs ?? []) {
-        const loc = (r.locationRestrictions ?? []).join(', ')
-        const job = finish(
-          {
-            sourceId: 'himalayas',
-            sourceJobId: r.guid || r.applicationLink,
-            url: r.applicationLink,
-            applyUrl: '',
-            company: r.companyName,
-            title: r.title,
-            country: 'REMOTE',
-            city: loc || 'Worldwide',
-            workMode: 'remote',
-            employmentType: toEmployment(r.employmentType),
-            postedAt: isoDate(r.pubDate),
-            salaryText: salaryText(r.minSalary, r.maxSalary, r.currency),
-            description: stripHtml(r.description ?? r.excerpt ?? '')
-          },
-          'manual'
-        )
-        if (!eligibleRestriction(loc, q.countries)) continue
-        if (matchesQuery(job, { ...q, countries: [...q.countries, 'REMOTE'], keywords: [] }))
-          yield job
+      for (let page = 1; page <= (term ? 5 : 1); page++) {
+        const url = term
+          ? `https://himalayas.app/jobs/api/search?q=${encodeURIComponent(term)}&sort=recent&page=${page}`
+          : 'https://himalayas.app/jobs/api?limit=20'
+        const res = await ctx.fetchJson<{
+          jobs: {
+            title: string
+            companyName: string
+            employmentType?: string
+            minSalary?: number | null
+            maxSalary?: number | null
+            currency?: string | null
+            locationRestrictions?: string[]
+            description?: string
+            excerpt?: string
+            pubDate?: number
+            applicationLink: string
+            guid: string
+          }[]
+        }>(url)
+        let older = 0
+        for (const r of res.jobs ?? []) {
+          const id = r.guid || r.applicationLink
+          if (seen.has(id)) continue
+          seen.add(id)
+          const loc = (r.locationRestrictions ?? []).join(', ')
+          const job = finish(
+            {
+              sourceId: 'himalayas',
+              sourceJobId: r.guid || r.applicationLink,
+              url: r.applicationLink,
+              applyUrl: '',
+              company: r.companyName,
+              title: r.title,
+              country: 'REMOTE',
+              city: loc || 'Worldwide',
+              workMode: 'remote',
+              employmentType: toEmployment(r.employmentType),
+              postedAt: isoDate(r.pubDate),
+              salaryText: salaryText(r.minSalary, r.maxSalary, r.currency),
+              description: stripHtml(r.description ?? r.excerpt ?? '')
+            },
+            'manual'
+          )
+          if (q.since && job.postedAt && new Date(job.postedAt) < q.since) older++
+          if (!eligibleRestriction(loc, q.countries)) continue
+          if (ctx.keep(job, { ...q, countries: [...q.countries, 'REMOTE'], keywords: [] }))
+            yield job
+        }
+        const n = res.jobs?.length ?? 0
+        if (n < 20 || older > n / 2) break
       }
     }
   }
@@ -141,45 +146,56 @@ export const jobicy: SourceConnector = {
   credit: 'Jobicy',
   covers: anyRemote,
   async *search(q, ctx) {
-    const tag = q.keywords[0] ? `&tag=${encodeURIComponent(q.keywords[0])}` : ''
-    const res = await ctx.fetchJson<{
-      jobs: {
-        id: number
-        url: string
-        jobTitle: string
-        companyName: string
-        jobType?: string[]
-        jobGeo?: string
-        jobDescription?: string
-        jobExcerpt?: string
-        pubDate?: string
-        annualSalaryMin?: number
-        annualSalaryMax?: number
-        salaryCurrency?: string
-      }[]
-    }>(`https://jobicy.com/api/v2/remote-jobs?count=100${tag}`)
-    for (const r of res.jobs ?? []) {
-      if (!eligibleRestriction(r.jobGeo ?? '', q.countries)) continue
-      const job = finish(
-        {
-          sourceId: 'jobicy',
-          sourceJobId: String(r.id),
-          url: r.url,
-          applyUrl: '',
-          company: r.companyName,
-          title: r.jobTitle,
-          country: 'REMOTE',
-          city: r.jobGeo ?? 'Anywhere',
-          workMode: 'remote',
-          employmentType: toEmployment(r.jobType?.[0]),
-          postedAt: isoDate(r.pubDate),
-          salaryText: salaryText(r.annualSalaryMin, r.annualSalaryMax, r.salaryCurrency),
-          description: stripHtml(r.jobDescription ?? r.jobExcerpt ?? '')
-        },
-        'manual'
-      )
-      if (matchesQuery(job, { ...q, countries: [...q.countries, 'REMOTE'], keywords: [] }))
-        yield job
+    // Jobicy answers at most 100 jobs per request: ask its developer category
+    // for tech targets and the target's main words as tags.
+    const tech = q.titles.some((t) => ['software', 'data', 'it'].includes(t.family ?? ''))
+    const requests = [
+      ...(tech ? ['&industry=dev'] : []),
+      ...topTerms(q, 1, 2).map((t) => `&tag=${encodeURIComponent(t)}`)
+    ]
+    if (requests.length === 0) requests.push('')
+    const seen = new Set<number>()
+    for (const params of requests) {
+      const res = await ctx.fetchJson<{
+        jobs: {
+          id: number
+          url: string
+          jobTitle: string
+          companyName: string
+          jobType?: string[]
+          jobGeo?: string
+          jobDescription?: string
+          jobExcerpt?: string
+          pubDate?: string
+          annualSalaryMin?: number
+          annualSalaryMax?: number
+          salaryCurrency?: string
+        }[]
+      }>(`https://jobicy.com/api/v2/remote-jobs?count=100${params}`)
+      for (const r of res.jobs ?? []) {
+        if (seen.has(r.id)) continue
+        seen.add(r.id)
+        if (!eligibleRestriction(r.jobGeo ?? '', q.countries)) continue
+        const job = finish(
+          {
+            sourceId: 'jobicy',
+            sourceJobId: String(r.id),
+            url: r.url,
+            applyUrl: '',
+            company: r.companyName,
+            title: r.jobTitle,
+            country: 'REMOTE',
+            city: r.jobGeo ?? 'Anywhere',
+            workMode: 'remote',
+            employmentType: toEmployment(r.jobType?.[0]),
+            postedAt: isoDate(r.pubDate),
+            salaryText: salaryText(r.annualSalaryMin, r.annualSalaryMax, r.salaryCurrency),
+            description: stripHtml(r.jobDescription ?? r.jobExcerpt ?? '')
+          },
+          'manual'
+        )
+        if (ctx.keep(job, { ...q, countries: [...q.countries, 'REMOTE'] })) yield job
+      }
     }
   }
 }
@@ -231,7 +247,7 @@ export const remoteok: SourceConnector = {
         },
         'manual'
       )
-      if (matchesQuery(job, { ...q, countries: [...q.countries, 'REMOTE'] })) yield job
+      if (ctx.keep(job, { ...q, countries: [...q.countries, 'REMOTE'] })) yield job
     }
   }
 }

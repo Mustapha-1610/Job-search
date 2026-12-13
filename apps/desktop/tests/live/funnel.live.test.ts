@@ -66,6 +66,11 @@ const scenarios: { name: string; filters: SearchFilters; t?: JobTarget }[] = [
     filters: { ...base, employmentTypes: [], postedWithin: '30d', targetIds: [] }
   },
   {
+    name: 'Customer support agent, remote, any employment, 7 days',
+    filters: { ...base, employmentTypes: [], postedWithin: '7d' },
+    t: target('Customer support agent')
+  },
+  {
     name: 'IT + FR + BE, his filters',
     filters: { ...base, countries: ['IT', 'FR', 'BE'] }
   },

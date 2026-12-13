@@ -1,8 +1,14 @@
 import type { JobTarget } from '@shared/types'
+import { findTitle } from '@shared/jobTitles'
 
-/** Keywords to search for a target: its keywords, or its label when it has none. */
+/**
+ * Keywords to search for a target: its own keywords (or its label), plus the
+ * words job sites use for it when the label is a standard title.
+ */
 export function targetKeywords(t: JobTarget): string[] {
-  return t.keywords.length > 0 ? t.keywords : [t.label]
+  const own = t.keywords.length > 0 ? t.keywords : [t.label]
+  const std = findTitle(t.label)
+  return std ? [...new Set([...own, ...std.terms])] : own
 }
 
 /** Cheap pre-filter: does the job plausibly match the target? */

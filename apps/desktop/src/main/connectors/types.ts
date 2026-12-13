@@ -14,6 +14,17 @@ export interface SearchQuery extends SearchFilters {
   keywords: string[]
   /** Earliest posting date wanted, or null for any. */
   since: Date | null
+  /** One entry per chosen target: its search words, most common first, and feed categories. */
+  titles: { terms: string[]; remotive?: string; family?: string }[]
+}
+
+/** The first `per` search words of every target, interleaved, at most `max`. */
+export function topTerms(q: SearchQuery, per: number, max: number): string[] {
+  const out: string[] = []
+  for (let i = 0; i < per; i++)
+    for (const t of q.titles) if (t.terms[i] && !out.includes(t.terms[i]!)) out.push(t.terms[i]!)
+  for (const k of q.keywords) if (q.titles.length === 0 && !out.includes(k)) out.push(k)
+  return out.slice(0, max)
 }
 
 export interface ConnectorContext {
@@ -21,6 +32,8 @@ export interface ConnectorContext {
   fetchText: (url: string, init?: RequestInit) => Promise<string>
   signal: AbortSignal
   log: (msg: string) => void
+  /** matchesQuery that also counts why jobs were filtered out, for the search summary. */
+  keep: (job: NormalizedJob, q: SearchQuery) => boolean
 }
 
 export interface SourceConnector {

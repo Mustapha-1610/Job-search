@@ -21,6 +21,20 @@ export function trim(value: unknown, keep = 4, depth = 0): unknown {
   return value
 }
 
+/** Keeps the first `keep` items of an RSS/Atom/XML job feed and the document around them. */
+export function trimXml(xml: string, keep: number): string {
+  const re = /<\/(item|entry|job|vacancyDetails|position)>/g
+  let end = -1
+  let last = -1
+  let n = 0
+  for (let m = re.exec(xml); m; m = re.exec(xml)) {
+    last = m.index + m[0].length
+    if (++n === keep) end = last
+  }
+  if (end < 0 || end === last) return xml
+  return xml.slice(0, end) + xml.slice(last)
+}
+
 /** A fetch that calls the network and keeps a trimmed copy of every answer. */
 export function recordingFetch(store: Recording[]): typeof fetch {
   return (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -35,6 +49,8 @@ export function recordingFetch(store: Recording[]): typeof fetch {
       } catch {
         // keep text
       }
+    } else if (/<(item|entry|job|vacancyDetails|position)[\s>]/.test(text)) {
+      body = trimXml(text, 5)
     } else if (body.length > 20_000) body = body.slice(0, 20_000)
     store.push({ method: init?.method ?? 'GET', url, status: res.status, contentType, body })
     return new Response(text, { status: res.status, headers: { 'content-type': contentType } })

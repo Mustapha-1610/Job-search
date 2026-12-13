@@ -1,0 +1,39 @@
+name: Board census
+
+# Reads every known company hiring page (Greenhouse, Lever, Ashby, Workable,
+# SmartRecruiters, Recruitee, Personio, Teamtailor), keeps the ones with open
+# jobs and records where each hires, then commits apps/desktop/data/companies.json.
+# Runs monthly, by hand, or when .github/board-census.trigger changes (so it can
+# run from a branch before the workflow exists on main).
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 1 * *"
+  push:
+    paths:
+      - .github/board-census.trigger
+
+permissions:
+  contents: write
+
+jobs:
+  census:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run test:live -- census
+        env:
+          JF_CENSUS: "1"
+      - name: Commit company list
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add apps/desktop/data/companies.json
+          git diff --cached --quiet || git commit -m "Board census: refresh company hiring pages"
+          git pull --rebase origin "${GITHUB_REF_NAME}" && git push

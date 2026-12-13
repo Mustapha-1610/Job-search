@@ -1,6 +1,6 @@
 import type { NormalizedJob, SourceConnector } from './types'
 import { guessCountry } from '@shared/countries'
-import { withLocalKeywords } from '../search/keywords'
+import { localExtras } from '../search/keywords'
 import { topTerms } from './types'
 import { finish, isoDate, stripHtml, toEmployment } from './util'
 
@@ -149,10 +149,7 @@ export const baJobsuche: SourceConnector = {
     const remoteOnly = q.workModes.length === 1 && q.workModes[0] === 'remote'
     const keywords =
       q.keywords.length > 0
-        ? [
-            ...topTerms(q, 2, 3),
-            ...withLocalKeywords(q.keywords, ['DE']).slice(q.keywords.length)
-          ].slice(0, 5)
+        ? [...topTerms(q, 2, 3), ...localExtras(topTerms(q, 1, 2), ['DE'])].slice(0, 5)
         : ['']
     const seen = new Set<string>()
     for (const was of keywords) {

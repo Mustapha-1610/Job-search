@@ -26,7 +26,7 @@ jobs:
       - run: npm ci
       - run: npm run test:live
         env:
-          JF_RECORD: '1'
+          JF_RECORD: "1"
       - name: Commit fixtures
         run: |
           git config user.name "github-actions[bot]"

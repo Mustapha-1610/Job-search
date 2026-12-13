@@ -21,9 +21,11 @@ export interface SearchQuery extends SearchFilters {
 /** The first `per` search words of every target, interleaved, at most `max`. */
 export function topTerms(q: SearchQuery, per: number, max: number): string[] {
   const out: string[] = []
-  for (let i = 0; i < per; i++)
-    for (const t of q.titles) if (t.terms[i] && !out.includes(t.terms[i]!)) out.push(t.terms[i]!)
-  for (const k of q.keywords) if (q.titles.length === 0 && !out.includes(k)) out.push(k)
+  const add = (k: string | undefined): void => {
+    if (k && !out.some((x) => x.toLowerCase() === k.toLowerCase())) out.push(k)
+  }
+  for (let i = 0; i < per; i++) for (const t of q.titles) add(t.terms[i])
+  if (q.titles.length === 0) q.keywords.forEach(add)
   return out.slice(0, max)
 }
 

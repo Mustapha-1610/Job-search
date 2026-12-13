@@ -6,8 +6,11 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'apps/desktop/tests/live/funnel.live.test.ts'
-      - '.github/workflows/funnel.yml'
+      - "apps/desktop/tests/live/funnel.live.test.ts"
+      - "apps/desktop/src/main/connectors/**"
+      - "apps/desktop/src/main/search/**"
+      - "apps/desktop/src/shared/jobTitles.ts"
+      - ".github/workflows/funnel.yml"
 
 permissions:
   contents: read

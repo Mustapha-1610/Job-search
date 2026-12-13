@@ -10,7 +10,13 @@ export function targetKeywords(t: JobTarget): string[] {
   // The label and any keyword that is itself a standard title ("Backend developer"
   // added from the related titles) bring the words sites use for them.
   const terms = [t.label, ...t.keywords].flatMap((k) => findTitle(k)?.terms ?? [])
-  return [...new Set([...own, ...terms])]
+  const seen = new Set<string>()
+  return [...own, ...terms].filter((k) => {
+    const key = k.trim().toLowerCase()
+    if (!key || seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
 }
 
 /** Cheap pre-filter: does the job plausibly match the target? */
@@ -237,4 +243,10 @@ export function withLocalKeywords(keywords: string[], countries: string[]): stri
     langs.flatMap((l) => LOCAL_WORDS[f]?.[l]?.slice(0, 1) ?? [])
   )
   return [...new Set([...keywords, ...extra])]
+}
+
+/** Only the local-language words withLocalKeywords would add to these keywords. */
+export function localExtras(keywords: string[], countries: string[]): string[] {
+  const lower = keywords.map((k) => k.toLowerCase())
+  return withLocalKeywords(keywords, countries).filter((k) => !lower.includes(k.toLowerCase()))
 }

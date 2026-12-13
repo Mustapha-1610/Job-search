@@ -1,4 +1,4 @@
-import { withLocalKeywords } from '../search/keywords'
+import { localExtras } from '../search/keywords'
 import { EURES_COUNTRIES } from '@shared/countries'
 import { topTerms, type SourceConnector } from './types'
 import { finish, stripHtml, toEmployment, isoDate } from './util'
@@ -55,8 +55,10 @@ export const eures: SourceConnector = {
     const keywords =
       q.keywords.length > 0
         ? [
-            ...topTerms(q, 2, 4),
-            ...withLocalKeywords(q.keywords, q.countries).slice(q.keywords.length)
+            ...topTerms(q, 2, 3),
+            // Words in the countries' languages ("sviluppatore" for IT), which
+            // national ads use far more than the English title.
+            ...localExtras(topTerms(q, 1, 2), q.countries)
           ].slice(0, 6)
         : ['']
     for (const keyword of keywords) {

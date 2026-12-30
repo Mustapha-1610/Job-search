@@ -10,6 +10,15 @@ export function countryName(code: string): string {
   }
 }
 
+/** Name of a language code in the interface language; unknown values are shown as they are. */
+export function languageLabel(code: string): string {
+  try {
+    return new Intl.DisplayNames([i18n.language], { type: 'language' }).of(code) ?? code
+  } catch {
+    return code
+  }
+}
+
 export function relativeDate(iso: string | null): string {
   if (!iso) return ''
   const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)

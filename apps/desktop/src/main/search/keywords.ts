@@ -123,7 +123,21 @@ const FAMILIES: Record<string, string[]> = {
     'application engineer',
     'solutions engineer',
     'product engineer',
-    'coding'
+    'coding',
+    'developpement web',
+    'developpement logiciel',
+    'developpement informatique',
+    'developpement full',
+    'developpement front',
+    'developpement back',
+    'developpement d',
+    'web development',
+    'app development',
+    'sviluppo software',
+    'sviluppo web',
+    'softwareentwicklung',
+    'webentwicklung',
+    'programming'
   ],
   support: [
     'support',
@@ -249,4 +263,80 @@ export function withLocalKeywords(keywords: string[], countries: string[]): stri
 export function localExtras(keywords: string[], countries: string[]): string[] {
   const lower = keywords.map((k) => k.toLowerCase())
   return withLocalKeywords(keywords, countries).filter((k) => !lower.includes(k.toLowerCase()))
+}
+
+/** Internship phrases per role family and language, most common first. */
+const INTERN_PHRASES: Record<string, Record<string, string[]>> = {
+  software: {
+    en: ['software engineer intern', 'software development internship', 'developer intern'],
+    fr: ['stage développeur', 'stage développement web', 'stage ingénieur logiciel'],
+    it: ['tirocinio sviluppatore', 'stage sviluppatore'],
+    de: ['Praktikum Softwareentwicklung', 'Werkstudent Softwareentwicklung'],
+    es: ['prácticas desarrollador'],
+    nl: ['stage software developer'],
+    pt: ['estágio desenvolvedor']
+  },
+  support: {
+    en: ['customer support intern', 'customer success internship'],
+    fr: ['stage service client', 'stage customer success'],
+    it: ['stage assistenza clienti'],
+    de: ['Praktikum Kundenservice'],
+    es: ['prácticas atención al cliente'],
+    nl: ['stage customer support'],
+    pt: ['estágio apoio ao cliente']
+  }
+}
+
+/** Extra words that show up in internship ads instead of the job title. */
+const INTERN_KEYWORDS: Record<string, string[]> = {
+  software: [
+    'software engineering',
+    'software development',
+    'web development',
+    'développement web',
+    'développement logiciel',
+    'développement informatique',
+    'sviluppo software',
+    'softwareentwicklung'
+  ]
+}
+
+const familyOf = (t: JobTarget): string | undefined => {
+  const std = findTitle(t.label)?.family
+  if (std && INTERN_PHRASES[std]) return std
+  const text = normalize(`${t.label} ${t.keywords.join(' ')}`)
+  return Object.keys(INTERN_PHRASES).find((f) => FAMILIES[f]?.some((x) => hasTerm(text, x)))
+}
+
+/** Languages to search in for the chosen countries: English always, then local ones. */
+export function searchLanguages(countries: string[], spoken: string[] = []): string[] {
+  const local = countries.map((c) => COUNTRY_LANG[c]).filter((l): l is string => !!l)
+  // Canada and Switzerland also post in French.
+  if (countries.some((c) => c === 'CH' || c === 'CA')) local.push('fr')
+  if (countries.includes('REMOTE')) local.push(...spoken)
+  const all = [...new Set(['en', ...local])]
+  return spoken.length > 0 ? all.filter((l) => spoken.includes(l)) : all
+}
+
+/** Internship search phrases for a target, one language after the other. */
+export function internPhrases(t: JobTarget, languages: string[]): { lang: string; term: string }[] {
+  const family = familyOf(t)
+  const std = findTitle(t.label)
+  const lists = languages.map((lang) => {
+    const known = family ? (INTERN_PHRASES[family]?.[lang] ?? []) : []
+    if (known.length > 0) return known.map((term) => ({ lang, term }))
+    const name = std?.names[lang as 'en' | 'fr' | 'it'] ?? t.label
+    const term =
+      { fr: `stage ${name}`, it: `stage ${name}`, de: `Praktikum ${name}` }[lang] ??
+      `${name} intern`
+    return [{ lang, term }]
+  })
+  const out: { lang: string; term: string }[] = []
+  for (let i = 0; i < 3; i++) for (const l of lists) if (l[i]) out.push(l[i]!)
+  return out
+}
+
+/** Words that also count as a match for a target when only internships are wanted. */
+export function internKeywords(t: JobTarget): string[] {
+  return INTERN_KEYWORDS[familyOf(t) ?? ''] ?? []
 }

@@ -88,11 +88,13 @@ test('screens in light and dark', async () => {
     JSON.stringify({
       targetIds: [1],
       countries: ['IT', 'FR'],
-      workModes: [],
+      workModes: ['remote', 'hybrid'],
       employmentTypes: [],
       postedWithin: '7d',
       includeKeywords: [],
-      excludeKeywords: []
+      excludeKeywords: [],
+      languages: ['en', 'fr'],
+      maxExperience: 2
     })
   )
   const insJob = db.prepare(
@@ -100,7 +102,7 @@ test('screens in light and dark', async () => {
      VALUES (?, ?, 'eures', ?, ?, '', ?, ?, ?, ?, ?, 'full_time', ?, ?, 'Example ad text.', ?, ?, ?)`
   )
   const insScore = db.prepare(
-    `INSERT INTO job_score (job_id, target_id, prompt_version, score, grade, reasons, eligible, model) VALUES (?, 1, 'rank-v1', ?, ?, ?, 1, 'fake')`
+    `INSERT INTO job_score (job_id, target_id, prompt_version, score, grade, reasons, eligible, model) VALUES (?, 1, 'rank-v2', ?, ?, ?, 1, 'fake')`
   )
   JOBS.forEach(([title, company, country, city, mode, score, apply, ats, salary], i) => {
     const r = insJob.run(
@@ -124,7 +126,20 @@ test('screens in light and dark', async () => {
       r.lastInsertRowid,
       score,
       grade,
-      JSON.stringify({ fit: 'Node.js and PostgreSQL match.', gaps: 'No Kubernetes.', redFlags: '' })
+      JSON.stringify({
+        fit: 'Node.js and PostgreSQL match.',
+        gaps: 'No Kubernetes.',
+        redFlags: '',
+        facts: {
+          workMode: mode,
+          contract: 'full_time',
+          minYears: 2,
+          languages: ['en'],
+          openToMe: i === 1 ? 'unclear' : 'yes',
+          openToMeWhy: i === 1 ? 'The ad does not say which countries it hires in.' : '',
+          closed: false
+        }
+      })
     )
   })
   db.close()

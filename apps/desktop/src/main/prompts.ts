@@ -7,10 +7,12 @@ import humanizerSkill from '../../prompts/humanizer/SKILL.md?raw'
 import humanizerCard from '../../prompts/humanizer/rule-card.md?raw'
 import parseCv from '../../prompts/parse-cv.md?raw'
 import rank from '../../prompts/rank.md?raw'
+import pasteImport from '../../prompts/paste-import.md?raw'
+import webSearch from '../../prompts/web-search.md?raw'
 import tailorCv from '../../prompts/tailor-cv.md?raw'
 
 /** Bump when a prompt changes in a way that should invalidate cached scores. */
-export const RANK_PROMPT_VERSION = 'rank-v1'
+export const RANK_PROMPT_VERSION = 'rank-v2'
 /** Scores computed from keywords when no model is connected. */
 export const KEYWORD_SCORE_VERSION = 'keywords-v1'
 
@@ -23,7 +25,9 @@ export const PROMPTS = {
   humanizerCard,
   parseCv,
   rank,
-  tailorCv
+  tailorCv,
+  webSearch,
+  pasteImport
 }
 
 export function fill(template: string, vars: Record<string, string>): string {

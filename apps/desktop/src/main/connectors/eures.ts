@@ -1,7 +1,7 @@
 import { localExtras } from '../search/keywords'
 import { EURES_COUNTRIES } from '@shared/countries'
-import { topTerms, type SourceConnector } from './types'
-import { finish, stripHtml, toEmployment, isoDate } from './util'
+import { plainTitles, topTerms, type SourceConnector } from './types'
+import { finish, internshipOnly, stripHtml, toEmployment, isoDate } from './util'
 
 const API = 'https://europa.eu/eures/api/jv-searchengine/public'
 
@@ -48,20 +48,29 @@ export const eures: SourceConnector = {
       ...(q.employmentTypes.includes('part_time') ? ['parttime'] : [])
     ]
     const offering = [
-      ...(q.employmentTypes.includes('internship') ? ['internship', 'apprenticeship'] : []),
+      ...(q.employmentTypes.includes('internship') ? ['internship'] : []),
       ...(q.employmentTypes.includes('contract') ? ['contract', 'temporary'] : [])
     ]
     // Most ads are in the country's language: add local words ("sviluppatore") per role.
+    const plain = plainTitles(q)
     const keywords =
       q.keywords.length > 0
         ? [
-            ...topTerms(q, 2, 3),
+            ...topTerms(plain, 2, 3),
             // Words in the countries' languages ("sviluppatore" for IT), which
             // national ads use far more than the English title.
-            ...localExtras(topTerms(q, 1, 2), q.countries)
+            ...localExtras(topTerms(plain, 1, 2), q.countries)
           ].slice(0, 6)
         : ['']
-    for (const keyword of keywords) {
+    const interns = internshipOnly(q)
+    const requests = [
+      ...keywords.map((keyword) => ({ keyword, offering })),
+      // Many internships are filed without the internship label, so also search
+      // for the phrase itself ("stage développeur") across all contract types.
+      ...(interns ? topTerms(q, 2, 5) : []).map((keyword) => ({ keyword, offering: [] }))
+    ]
+    const seen = new Set<string>()
+    for (const { keyword, offering } of requests) {
       for (let page = 1; page <= 2; page++) {
         const body = {
           resultsPerPage: 50,
@@ -94,6 +103,8 @@ export const eures: SourceConnector = {
           }
         )
         for (const v of res.jvs ?? []) {
+          if (seen.has(v.id)) continue
+          seen.add(v.id)
           const country = Object.keys(v.locationMap ?? {})[0]?.toUpperCase() ?? ''
           const lang = v.availableLanguages?.[0] ?? 'en'
           const tr = v.translations?.[lang] ?? {}
@@ -115,7 +126,7 @@ export const eures: SourceConnector = {
                 ? 'remote'
                 : 'unknown',
               employmentType: toEmployment(
-                v.positionOfferingCode === 'internship'
+                v.positionOfferingCode === 'internship' || (interns && offering.length > 0)
                   ? 'internship'
                   : v.positionScheduleCodes?.[0]
               ),

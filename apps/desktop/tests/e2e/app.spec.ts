@@ -120,7 +120,37 @@ test('sources page checks LinkedIn as manual only', async () => {
   await shot('3-sources')
 })
 
+test('a copied results page is imported, graded and marked as applied', async () => {
+  await page.getByTestId('nav-external').click()
+  // Search only by default: nothing offers to write an application.
+  await expect(page.getByRole('button', { name: 'Prepare application' })).toBeHidden()
+  await page.getByLabel('Copied page').evaluate((el) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', 'Remote support intern Globex Paris')
+    data.setData(
+      'text/html',
+      '<ul><li><a href="https://fr.linkedin.com/jobs/view/4012345678?trk=x">Remote support intern</a> Globex, Paris</li></ul>'
+    )
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true }))
+  })
+  await page.getByLabel('Copied page').fill('Remote support intern Globex Paris')
+  await page.getByRole('button', { name: 'Import jobs' }).click()
+  await expect(page.getByText(/1 job found, 1 new/)).toBeVisible()
+  await shot('3b-import')
+  await page.getByRole('button', { name: 'See results' }).click()
+  await expect(page.getByRole('heading', { name: 'Remote support intern' })).toBeVisible()
+  await expect(page.getByText('B · 82').first()).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByRole('button', { name: 'Open on LinkedIn' })).toBeVisible()
+  await page.getByRole('button', { name: 'Mark as applied' }).click()
+  await expect(page.getByRole('button', { name: 'Applied (undo)' })).toBeVisible()
+  await shot('3c-results')
+  await page.getByRole('button', { name: 'Applied (undo)' }).click()
+  await expect(page.getByRole('button', { name: 'Mark as applied' })).toBeVisible()
+})
+
 test('a pasted job goes through the writing pipeline to review', async () => {
+  await page.getByTestId('nav-settings').click()
+  await page.getByRole('switch', { name: /Write and send applications/ }).click()
   await page.getByTestId('nav-external').click()
   await expect(page.getByRole('button', { name: 'Open LinkedIn' })).toBeVisible()
   await page.getByLabel('Job link').fill('https://example.com/jobs/support-engineer')

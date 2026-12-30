@@ -43,6 +43,21 @@ export function goodLetter(title: string, company: string, extra = ''): string {
 function answer(system: string, prompt: string): string {
   const all = `${system}\n${prompt}`
   if (all.includes('connection test')) return '{"ok": true, "word": "ready"}'
+  if (prompt.includes('COPIED TEXT'))
+    return JSON.stringify({
+      jobs: [
+        {
+          title: 'Remote support intern',
+          company: 'Globex',
+          link: 'L1',
+          location: 'Paris',
+          country: 'FR',
+          workMode: 'remote',
+          contract: 'internship',
+          summary: 'Six-month internship helping customers by email.'
+        }
+      ]
+    })
   if (prompt.includes('Target role:'))
     return '{"score": 82, "fit": "Support work matches.", "gaps": "None", "redFlags": "", "salary": "", "adLanguage": "en"}'
   if (all.includes('"edits"')) return '{"edits": []}'

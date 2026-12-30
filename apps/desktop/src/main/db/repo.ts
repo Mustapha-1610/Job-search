@@ -4,6 +4,7 @@ import * as t from './schema'
 import {
   DEFAULT_SETTINGS,
   EMPTY_PROFILE,
+  type AdFacts,
   type AppSettings,
   type Application,
   type ApplicationStatus,
@@ -15,7 +16,8 @@ import {
   type JobScore,
   type JobTarget,
   type JobWithScore,
-  type Profile
+  type Profile,
+  type SearchFilters
 } from '@shared/types'
 
 const json = <T>(value: string | null | undefined, fallback: T): T => {
@@ -222,6 +224,34 @@ export class Repo {
       .run()
   }
 
+  /** The run that jobs added by hand join: the latest one, or a new empty one. */
+  runForAddedJobs(): number {
+    const last = this.lastRunId()
+    if (last) return last
+    const id = this.createRun({})
+    this.finishRun(id, 'done', {})
+    return id
+  }
+
+  /** Records that the user applied on the site themselves, or takes that back. */
+  markApplied(jobId: number, applied: boolean): void {
+    const existing = this.applicationForJob(jobId)
+    if (applied) {
+      if (existing && !['draft', 'failed'].includes(existing.status)) return
+      if (existing) this.deleteApplication(existing.id)
+      const app = this.createApplication({
+        jobId,
+        cvId: null,
+        targetId: null,
+        applyMode: 'manual',
+        status: 'manual_done'
+      })
+      this.updateApplication(app.id, { submittedAt: new Date().toISOString() })
+    } else if (existing?.status === 'manual_done' && !existing.coverLetter) {
+      this.deleteApplication(existing.id)
+    }
+  }
+
   /** Stats saved with the most recent finished search, or null. */
   lastRunStats(): unknown {
     const row = this.db
@@ -278,6 +308,11 @@ export class Repo {
       })
       .returning({ id: t.job.id })
       .get().id
+  }
+
+  runFilters(runId: number): SearchFilters | null {
+    const r = this.db.select().from(t.searchRun).where(eq(t.searchRun.id, runId)).get()
+    return r ? json<SearchFilters | null>(r.filters, null) : null
   }
 
   lastRunFilters(): unknown {
@@ -397,17 +432,24 @@ export class Repo {
     return rows.map((r) => {
       const js: JobScore[] = [...latest.values()]
         .filter((s) => s.jobId === r.id)
-        .map((s) => ({
-          jobId: s.jobId,
-          targetId: s.targetId,
-          score: s.score,
-          grade: s.grade as JobScore['grade'],
-          reasons: json(s.reasons, { fit: '', gaps: '', redFlags: '' }),
-          salaryText: s.salaryText,
-          adLanguage: s.adLanguage,
-          eligible: s.eligible,
-          eligibilityNote: s.eligibilityNote
-        }))
+        .map((s) => {
+          const { facts = null, ...reasons } = json<JobScore['reasons'] & { facts?: AdFacts }>(
+            s.reasons,
+            { fit: '', gaps: '', redFlags: '' }
+          )
+          return {
+            jobId: s.jobId,
+            targetId: s.targetId,
+            score: s.score,
+            grade: s.grade as JobScore['grade'],
+            reasons,
+            facts,
+            salaryText: s.salaryText,
+            adLanguage: s.adLanguage,
+            eligible: s.eligible,
+            eligibilityNote: s.eligibilityNote
+          }
+        })
       const best = js.reduce<JobScore | null>((b, s) => (!b || s.score > b.score ? s : b), null)
       const status = apps.get(r.id) ?? null
       return {
@@ -428,7 +470,7 @@ export class Repo {
     )
   }
 
-  resultsForJobIds(ids: number[], promptVersion = 'rank-v1'): JobWithScore[] {
+  resultsForJobIds(ids: number[], promptVersion: string): JobWithScore[] {
     if (ids.length === 0) return []
     return this.decorate(
       this.db.select().from(t.job).where(inArray(t.job.id, ids)).all(),
@@ -485,7 +527,8 @@ export class Repo {
       promptVersion,
       score: s.score,
       grade: s.grade,
-      reasons: JSON.stringify(s.reasons),
+      // The facts live next to the reasons, so older databases need no migration.
+      reasons: JSON.stringify({ ...s.reasons, ...(s.facts ? { facts: s.facts } : {}) }),
       salaryText: s.salaryText,
       adLanguage: s.adLanguage,
       eligible: s.eligible,

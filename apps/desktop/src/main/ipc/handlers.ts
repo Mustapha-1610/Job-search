@@ -7,6 +7,8 @@ import { databaseHealth } from '../db/client'
 import type { Repo } from '../db/repo'
 import { createEmbedder } from '../ai/embed'
 import { PROVIDER_PRESETS } from '../ai/presets'
+import { claudeStatus } from '../ai/claude-code'
+import { ModelOfflineError } from '../ai/offline'
 import { discoverLocalServers, hardwareHint, listModelsAt, probeModels } from '../ai/discovery'
 import { resolveBaseUrl, type LlmClient } from '../ai/client'
 import { getPreset } from '../ai/presets'
@@ -120,7 +122,9 @@ export function createHandlers(ctx: HandlerContext): IpcHandlers {
         'crashReports',
         'tourDone',
         'preRankModel',
-        'preRankStrictness'
+        'preRankStrictness',
+        'claudeSearchDepth',
+        'applyInApp'
       ]
       const clean = Object.fromEntries(
         Object.entries(patch).filter(([k]) => allowed.includes(k as keyof AppSettings))
@@ -145,6 +149,7 @@ export function createHandlers(ctx: HandlerContext): IpcHandlers {
     'ai:discover': () => discoverLocalServers(),
     'ai:hardware': () => hardwareHint(),
     'ai:models': (baseUrl) => listModelsAt(baseUrl),
+    'ai:claudeStatus': () => claudeStatus(),
     'ai:hasKey': (provider) => !!ctx.secrets.get(`apikey:${provider}`),
     'ai:pullModel': async (model) => {
       const ai = repo.getSettings().ai
@@ -197,6 +202,19 @@ export function createHandlers(ctx: HandlerContext): IpcHandlers {
       try {
         return await smokeTest(requireLlm())
       } catch (err) {
+        if (
+          err instanceof ModelOfflineError &&
+          (err.reason === 'claudeMissing' ||
+            err.reason === 'signedOut' ||
+            err.reason === 'planLimit')
+        )
+          return {
+            ok: false,
+            ms: 0,
+            reply: '',
+            code: err.reason,
+            ...(err.resetsAt ? { detail: err.resetsAt } : {})
+          }
         return {
           ok: false,
           ms: 0,
@@ -373,7 +391,11 @@ export function createHandlers(ctx: HandlerContext): IpcHandlers {
     },
     'search:results': (runId) => {
       const id = runId ?? ctx.search.getStatus().runId ?? repo.lastRunId()
-      return { runId: id, jobs: id ? repo.resultsForRun(id, RANK_PROMPT_VERSION) : [] }
+      return {
+        runId: id,
+        jobs: id ? repo.resultsForRun(id, RANK_PROMPT_VERSION) : [],
+        filters: id ? repo.runFilters(id) : null
+      }
     },
     'search:lastFilters': () => repo.lastRunFilters() as SearchFilters | null,
 
@@ -388,6 +410,16 @@ export function createHandlers(ctx: HandlerContext): IpcHandlers {
       const applyMode = applyModeFor(atsType)
       const id = repo.addManualJob({ url, title, company, description, atsType, applyMode })
       return { jobId: id, manualOnly: applyMode === 'manual' }
+    },
+
+    'jobs:importPasted': async ({ text, html }) => {
+      const res = await ctx.search.importPasted(html, text)
+      return res
+    },
+
+    'jobs:markApplied': ({ jobId, applied }) => {
+      repo.markApplied(jobId, applied)
+      return applied
     },
 
     'jobs:rankNow': async (jobId) => {

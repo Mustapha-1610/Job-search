@@ -138,9 +138,13 @@ const ashby: Fetcher = async (b, ctx) => {
   })
 }
 
+/** Large employers list hundreds of ads; the first pages hold the newest. */
+const SR_MAX = 400
+
 const smartrecruiters: Fetcher = async (b, ctx) => {
-  const res = await ctx.fetchJson<{
-    content: {
+  type Page = {
+    totalFound?: number
+    content?: {
       id: string
       name: string
       releasedDate?: string
@@ -148,8 +152,16 @@ const smartrecruiters: Fetcher = async (b, ctx) => {
       typeOfEmployment?: { label?: string }
       company?: { name?: string }
     }[]
-  }>(`https://api.smartrecruiters.com/v1/companies/${b.slug}/postings?limit=100`)
-  return (res.content ?? []).map((j) => {
+  }
+  const rows: NonNullable<Page['content']> = []
+  for (let offset = 0; offset < SR_MAX; offset += 100) {
+    const page = await ctx.fetchJson<Page>(
+      `https://api.smartrecruiters.com/v1/companies/${b.slug}/postings?limit=100&offset=${offset}`
+    )
+    rows.push(...(page.content ?? []))
+    if (rows.length >= (page.totalFound ?? 0)) break
+  }
+  return rows.map((j) => {
     const workMode = j.location?.remote ? 'remote' : j.location?.hybrid ? 'hybrid' : 'onsite'
     const url = `https://jobs.smartrecruiters.com/${b.slug}/${j.id}`
     return {
@@ -339,30 +351,36 @@ export const FETCHERS: Record<CompanyBoard['ats'], Fetcher> = {
   teamtailor
 }
 
-/** At most this many company boards are read per search, the best matches for the countries first. */
-export const MAX_BOARDS_PER_SEARCH = 400
+/** At most this many company boards are read per search. */
+export const MAX_BOARDS_PER_SEARCH = 1000
+const BOARD_WORKERS = 16
 
-/** Boards to read for a search: those hiring in the chosen countries, most jobs there first. */
+/**
+ * Boards to read for a search: those hiring in the chosen countries. The
+ * countries take turns, each with its busiest boards first, so choosing France
+ * and the US doesn't fill the list with American companies.
+ */
 export function pickBoards(
   all: CompanyBoard[],
   q: { countries: string[]; workModes: string[] }
 ): CompanyBoard[] {
-  const wantRemote = q.workModes.includes('remote') || q.countries.includes('REMOTE')
-  const score = (b: CompanyBoard): number => {
-    if (q.countries.length === 0) return 1
-    let s = 0
-    for (const c of q.countries) {
-      if (b.countries.includes(c)) s += b.counts?.[c] ?? 1
+  if (q.countries.length === 0) return all.slice(0, MAX_BOARDS_PER_SEARCH)
+  const places = [
+    ...new Set([...q.countries, ...(q.workModes.includes('remote') ? ['REMOTE'] : [])])
+  ]
+  const lines = places.map((c) =>
+    all
+      .filter((b) => b.countries.includes(c))
+      .sort((a, b) => (b.counts?.[c] ?? 1) - (a.counts?.[c] ?? 1))
+  )
+  const picked = new Set<CompanyBoard>()
+  const longest = Math.max(0, ...lines.map((l) => l.length))
+  for (let i = 0; i < longest; i++)
+    for (const line of lines) {
+      if (line[i]) picked.add(line[i]!)
+      if (picked.size >= MAX_BOARDS_PER_SEARCH) return [...picked]
     }
-    if (wantRemote && b.countries.includes('REMOTE')) s += b.counts?.REMOTE ?? 1
-    return s
-  }
-  return all
-    .map((b) => ({ b, s: score(b) }))
-    .filter((x) => x.s > 0)
-    .sort((a, b) => b.s - a.s)
-    .slice(0, MAX_BOARDS_PER_SEARCH)
-    .map((x) => x.b)
+  return [...picked]
 }
 
 /** One connector that searches the curated company boards for the chosen countries. */
@@ -401,7 +419,7 @@ export function companyBoardsConnector(extraBoards: () => CompanyBoard[]): Sourc
         }
       }
       let running = true
-      const all12 = Promise.all(Array.from({ length: 12 }, worker)).then(() => {
+      const allDone = Promise.all(Array.from({ length: BOARD_WORKERS }, worker)).then(() => {
         running = false
         notify()
       })
@@ -414,9 +432,24 @@ export function companyBoardsConnector(extraBoards: () => CompanyBoard[]): Sourc
         }
         await new Promise<void>((r) => (wake = r))
       }
-      await all12
+      await allDone
       if (failures.length)
         ctx.log(`${failures.length} company boards failed: ${failures.slice(0, 3).join('; ')}`)
+    },
+    /** SmartRecruiters lists ads without their text; this reads one ad's text. */
+    async details(sourceJobId, ctx) {
+      const [ats, slug, id] = sourceJobId.split(':')
+      if (ats !== 'sr' || !slug || !id) return null
+      const ad = await ctx.fetchJson<{
+        jobAd?: { sections?: Record<string, { title?: string; text?: string } | undefined> }
+      }>(`https://api.smartrecruiters.com/v1/companies/${slug}/postings/${id}`)
+      const s = ad.jobAd?.sections ?? {}
+      return (
+        ['jobDescription', 'qualifications', 'additionalInformation']
+          .map((k) => stripHtml(s[k]?.text ?? ''))
+          .filter(Boolean)
+          .join('\n\n') || null
+      )
     }
   }
 }

@@ -551,3 +551,15 @@ export function guessCountry(location: string): string | null {
   if (iso && ALL_COUNTRIES.includes(iso[1]!)) return iso[1]!
   return null
 }
+
+const englishNames = new Intl.DisplayNames(['en'], { type: 'region' })
+
+/** English name of a country code, for prompts and for sites that search by name. */
+export function countryName(code: string): string {
+  if (code === 'REMOTE') return 'Remote'
+  try {
+    return englishNames.of(code) ?? code
+  } catch {
+    return code
+  }
+}

@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Job Finder",
-    "localNote": "Vos données restent sur cet ordinateur."
+    "localNote": "Vos données sont enregistrées sur cet ordinateur."
   },
   "nav": {
     "label": "Navigation principale",
@@ -55,7 +55,8 @@
     "full_time": "Temps plein",
     "part_time": "Temps partiel",
     "internship": "Stage",
-    "contract": "Contrat"
+    "contract": "Contrat",
+    "apprenticeship": "Alternance"
   },
   "posted": {
     "1d": "Dernières 24 heures",
@@ -76,7 +77,7 @@
   "onboarding": {
     "title": "Bienvenue dans Job Finder",
     "subtitle": "Trois étapes courtes et vous pouvez lancer une recherche.",
-    "step1": "Connectez un modèle d'IA : un modèle local sur cet ordinateur, ou votre propre clé API.",
+    "step1": "Connectez une IA : votre abonnement Claude (le mieux, il cherche aussi sur LinkedIn, Indeed et d'autres grands sites), un modèle local ou une clé API.",
     "step2": "Ajoutez votre CV (LaTeX, PDF ou Word) et votre profil.",
     "step3": "Créez des cibles de poste, par exemple « Développeur », et associez chacune à un CV.",
     "next": "Vous pourrez tout modifier plus tard dans Paramètres et Profil.",
@@ -85,7 +86,7 @@
   },
   "search": {
     "title": "Rechercher des offres",
-    "subtitle": "Choisissez ce que vous cherchez et où. L'application interroge des sources d'offres publiques et gratuites, puis classe les résultats avec votre modèle.",
+    "subtitle": "Choisissez ce que vous cherchez et où. L'application cherche sur les grands sites avec Claude et dans des sources publiques gratuites, puis compare chaque annonce à vos filtres et à votre CV.",
     "filters": "Filtres",
     "targets": "Cibles de poste",
     "targetsHint": "Chaque cible utilise son propre CV et ses mots-clés.",
@@ -133,7 +134,9 @@
       "workMode": "mode de travail",
       "employment": "type de contrat",
       "excluded": "mots exclus",
-      "keywords": "intitulé du poste"
+      "keywords": "intitulé du poste",
+      "language": "langue",
+      "experience": "niveau d'expérience"
     },
     "dropTip": {
       "employment": "La plupart des offres à distance sont en CDI/temps plein ; essayez sans filtre de contrat.",
@@ -145,13 +148,29 @@
     "preRankSkipped_one": "{{count}} offre sans rapport avec votre CV a reçu une note rapide par mots-clés au lieu d'une note du modèle.",
     "preRankSkipped_other": "{{count}} offres sans rapport avec votre CV ont reçu une note rapide par mots-clés au lieu d'une note du modèle.",
     "modelOffline": {
-      "title": "{{provider}} n'est pas lancé, le classement est en attente",
+      "title": "{{provider}} n'est pas disponible, le classement attend",
       "notInstalled": "L'application n'a pas trouvé {{provider}} sur cet ordinateur pour le lancer. Installez ou ouvrez {{provider}}, puis cliquez sur Réessayer.",
       "noAnswer": "L'application a lancé {{provider}}, mais il n'a pas répondu à {{url}} en une minute. Ouvrez {{provider}} vous-même (ou lancez \"ollama serve\"), puis cliquez sur Réessayer.",
       "notStartable": "Rien ne répond à {{url}}. Lancez le serveur de {{provider}}, puis cliquez sur Réessayer.",
       "stillDown": "Toujours pas de réponse. Vérifiez que le serveur tourne, puis réessayez.",
-      "retry": "Réessayer"
-    }
+      "retry": "Réessayer",
+      "titleLimit": "La limite de votre forfait Claude est atteinte, le classement attend",
+      "claudeMissing": "Claude Code n'est pas installé sur cet ordinateur. Installez-le, connectez-vous avec votre compte Claude, puis réessayez.",
+      "signedOut": "Claude Code est installé mais pas connecté. Ouvrez un terminal, lancez « claude », connectez-vous avec votre compte Claude, puis réessayez.",
+      "planLimit": "Elle se réinitialise à {{time}}. Le classement reprendra alors tout seul si l'application reste ouverte. Les offres déjà trouvées sont dans les résultats."
+    },
+    "languages": "Langue du poste",
+    "languagesHint": "Les postes qui exigent une autre langue sont écartés. Laissez vide pour toutes.",
+    "experience": "Expérience demandée",
+    "experienceHint": "Masque les annonces qui en demandent plus.",
+    "experienceAny": "Peu importe",
+    "experienceMax_one": "{{count}} an maximum",
+    "experienceMax_other": "{{count}} ans maximum",
+    "claudeHint": "Connectez votre abonnement Claude pour chercher aussi sur LinkedIn, Indeed, StepStone et Welcome to the Jungle, et obtenir des notes plus fiables.",
+    "openSettings": "Ouvrir les paramètres",
+    "rankCapped_one": "{{count}} offre moins prometteuse a reçu une note rapide par mots-clés, pour économiser votre forfait Claude. Choisissez une recherche plus poussée dans les paramètres pour en faire lire davantage.",
+    "rankCapped_other": "{{count}} offres moins prometteuses ont reçu une note rapide par mots-clés, pour économiser votre forfait Claude. Choisissez une recherche plus poussée dans les paramètres pour en faire lire davantage.",
+    "claudeUsage": "{{percent}} % de la limite actuelle de 5 heures de votre forfait Claude est utilisé."
   },
   "results": {
     "title": "Résultats",
@@ -173,7 +192,7 @@
     "select": "Sélectionner",
     "emptyTitle": "Pas encore de résultats",
     "emptyHint": "Lancez une recherche pour voir des offres ici.",
-    "noneMatch": "Aucune offre ne correspond à ces filtres.",
+    "noneMatch": "Aucune offre ne correspond. Baissez la note minimale ou affichez les offres masquées.",
     "notEligible": "Non éligible",
     "notRanked": "Non classée",
     "scoreTitle": "Score de correspondance {{score}} sur 100",
@@ -184,7 +203,39 @@
     "fit": "Points forts",
     "gaps": "Manques",
     "redFlags": "Points d'attention",
-    "viewPosting": "Voir sur {{source}}"
+    "viewPosting": "Ouvrir sur {{source}}",
+    "hideMismatch": "Masquer les offres hors filtres",
+    "hidden_one": "{{count}} offre est masquée : {{list}}.",
+    "hidden_other": "{{count}} offres sont masquées : {{list}}.",
+    "hiddenBy": {
+      "mismatch": "{{count}} hors filtres",
+      "grade": "{{count}} sous la note {{grade}}",
+      "ineligible": "{{count}} que vous ne pouvez pas accepter"
+    },
+    "showAll": "Tout afficher",
+    "viewList": "Ouvrir la liste sur {{source}}",
+    "listPageHint": "Claude a trouvé cette annonce par son nom sur une page qui en liste plusieurs : le lien ouvre donc cette liste sur {{source}}. Cherchez-y le titre.",
+    "markApplied": "Marquer comme envoyée",
+    "unmarkApplied": "Candidature envoyée (annuler)",
+    "whoCanApply": "Qui peut postuler",
+    "years_one": "{{count}} an demandé",
+    "years_other": "{{count}} ans demandés",
+    "issue": {
+      "mismatch": {
+        "workMode": "Mauvais mode de travail",
+        "employment": "Mauvais type de contrat",
+        "apprenticeship": "Alternance",
+        "language": "Autre langue exigée",
+        "experience": "Trop d'expérience demandée",
+        "notOpen": "Pas ouvert pour vous",
+        "closed": "Fermée"
+      },
+      "unclear": {
+        "workMode": "Mode de travail non précisé",
+        "employment": "Contrat non précisé",
+        "notOpen": "Vérifiez qui peut postuler"
+      }
+    }
   },
   "saved": {
     "title": "Offres enregistrées",
@@ -310,7 +361,7 @@
     "added": "Ajouté à vos sources.",
     "addSource": "Ajouter à mes sources",
     "manualTitle": "Ajouter une offre de LinkedIn, Indeed ou autre",
-    "manualHint": "Collez une offre trouvée vous-même. L'application prépare votre CV, votre lettre et un dossier à copier-coller.",
+    "manualHint": "Collez une offre que vous avez trouvée. L'application la note par rapport à votre CV.",
     "manualAdd": "Ajouter une offre",
     "jobUrl": "Lien de l'offre",
     "jobTitle": "Intitulé du poste",
@@ -334,7 +385,7 @@
     "report": "Signaler un problème avec {{name}}",
     "lastFailed": "La dernière recherche a échoué : {{message}}",
     "saveAndRank": "Enregistrer et classer",
-    "rankedResult": "« {{title}} » a obtenu la note {{grade}} pour {{target}}. L'offre est dans Enregistrées ; ouvrez-la pour préparer la candidature.",
+    "rankedResult": "« {{title}} » a obtenu la note {{grade}} pour {{target}}. Elle est dans les offres enregistrées.",
     "section": {
       "remote": "Télétravail, monde entier",
       "europe": "Europe",
@@ -490,7 +541,7 @@
   },
   "model": {
     "title": "Modèle d'IA",
-    "hint": "Le classement et la rédaction utilisent ce seul modèle. Les modèles locaux tournent sur votre ordinateur ; les modèles hébergés utilisent votre propre clé API.",
+    "hint": "Recherche, classement et rédaction utilisent ce seul modèle. Votre abonnement Claude donne les meilleurs résultats et c'est le seul choix qui cherche aussi sur les grands sites d'emploi.",
     "hardware": "Cet ordinateur a {{ram}} Go de RAM.",
     "rec": {
       "gemma4_26b": "Modèle local conseillé : Gemma 4 26B A4B (Q4_K_M).",
@@ -521,7 +572,8 @@
     "testOk": "Connecté. Réponse en {{ms}} ms.",
     "testFail": "Échec de connexion : {{error}}",
     "unreachable": "Impossible de joindre le serveur du modèle à {{url}}. Lancez Ollama (ou le serveur de LM Studio) puis réessayez. Ollama utilise le port 11434, LM Studio le 1234.",
-    "modelMissing": "Le serveur répond mais n'a pas de modèle nommé « {{model}} ». Choisissez parmi : {{list}}"
+    "modelMissing": "Le serveur répond mais n'a pas de modèle nommé « {{model}} ». Choisissez parmi : {{list}}",
+    "subscription": "Votre abonnement"
   },
   "settings": {
     "title": "Paramètres",
@@ -569,11 +621,13 @@
     },
     "privacyTitle": "Confidentialité",
     "privacyLocal": "Votre profil, vos CV, les offres et vos candidatures sont stockés uniquement dans une base de données sur cet ordinateur.",
-    "privacyModel": "Les offres et votre CV sont envoyés uniquement au modèle d'IA que vous avez choisi. Avec un modèle local, rien ne quitte cet ordinateur.",
+    "privacyModel": "Les annonces et votre CV ne sont envoyés qu'à l'IA que vous avez choisie. Les recherches web ne contiennent jamais votre nom ni vos coordonnées. Avec un modèle local, rien ne quitte cet ordinateur.",
     "privacySources": "Les sites d'emploi voient une simple demande d'offres, sans données personnelles.",
     "privacyNoTracking": "Pas de compte, pas de statistiques, pas de suivi.",
     "crashReports": "Conserver les rapports de plantage",
-    "crashReportsHint": "Si l'application plante, un rapport est enregistré dans le dossier de données pour que vous puissiez le joindre à un signalement. Rien n'est envoyé. Prend effet après un redémarrage."
+    "crashReportsHint": "Si l'application plante, un rapport est enregistré dans le dossier de données pour que vous puissiez le joindre à un signalement. Rien n'est envoyé. Prend effet après un redémarrage.",
+    "applyInApp": "Rédiger et envoyer les candidatures dans l'application",
+    "applyInAppHint": "Désactivé : l'application cherche seulement. Vous postulez sur le site et marquez l'offre comme envoyée. Activé : elle adapte aussi votre CV, rédige les lettres et remplit les formulaires."
   },
   "tour": {
     "progress": "{{n}} sur {{total}}",
@@ -591,11 +645,11 @@
     },
     "results": {
       "title": "Lisez les notes",
-      "body": "Votre modèle note chaque offre de A à E et explique pourquoi. Le badge indique si l'application peut postuler pour vous (Auto), remplir le formulaire que vous envoyez (Assistée) ou préparer un dossier à copier-coller (Manuelle)."
+      "body": "L'IA lit chaque annonce, la note de A à E par rapport à votre CV et explique pourquoi. Les annonces hors filtres sont masquées, et ce qu'une annonce ne précise pas est signalé."
     },
     "apply": {
-      "title": "Rien n'est envoyé sans vous",
-      "body": "Quand vous cliquez sur Postuler, l'application adapte votre CV et rédige la lettre, puis vérifie qu'aucun fait n'est inventé. Avec la relecture activée, vous validez chaque candidature avant l'envoi."
+      "title": "Postulez sur le site, suivez ici",
+      "body": "Ouvrez l'annonce, postulez sur le site, puis marquez-la comme envoyée pour ne jamais postuler deux fois. Si vous voulez aussi que l'application rédige CV et lettres, activez-le dans les paramètres."
     }
   },
   "picker": {
@@ -654,8 +708,8 @@
     }
   },
   "external": {
-    "title": "LinkedIn, Indeed et Google Jobs",
-    "subtitle": "Ces sites n'autorisent pas les applications à lire leurs offres : vous y cherchez vous-même. L'app ouvre votre recherche, puis classe et prépare les offres que vous collez ici.",
+    "title": "Grands sites d'emploi",
+    "subtitle": "LinkedIn, Indeed et les sites semblables n'autorisent pas les applications à lire leurs pages. Claude trouve beaucoup de leurs annonces par la recherche web ; pour tout avoir, parcourez-les vous-même et copiez les résultats ici.",
     "searchTitle": "Ouvrir votre recherche",
     "searchHint": "S'ouvre dans votre navigateur avec ces filtres déjà appliqués.",
     "jobTitle": "Rechercher",
@@ -678,5 +732,33 @@
     "loose": "Plus d'offres",
     "strict": "Offres proches seulement",
     "turnOff": "Désactiver"
+  },
+  "claude": {
+    "checking": "Vérification de Claude Code sur cet ordinateur…",
+    "ready": "Claude Code est installé et connecté. Les recherches utilisent votre propre forfait Claude ; l'application ne voit jamais votre mot de passe.",
+    "missing": "Claude Code n'est pas installé sur cet ordinateur. Installez-le, ouvrez un terminal, lancez « claude » et connectez-vous avec votre compte Claude.",
+    "signedOut": "Claude Code est installé mais pas connecté. Ouvrez un terminal, lancez « claude » et connectez-vous avec votre compte Claude.",
+    "openGuide": "Guide d'installation",
+    "checkAgain": "Vérifier à nouveau",
+    "depth": "Étendue des recherches de Claude",
+    "depthHint": "Une recherche plus poussée trouve plus d'offres et consomme plus de votre forfait.",
+    "depthOpt": {
+      "quick": "Rapide : 5 tours, jusqu'à 120 annonces lues",
+      "normal": "Normale : 9 tours, jusqu'à 300 annonces lues",
+      "deep": "Poussée : 13 tours, jusqu'à 700 annonces lues"
+    }
+  },
+  "paste": {
+    "title": "Importer une page de résultats",
+    "hint": "Copiez une page entière de résultats ou un e-mail d'alerte : l'application en extrait chaque offre et la note.",
+    "step1": "Ouvrez votre recherche sur le site, ou un e-mail d'alerte.",
+    "step2": "Sélectionnez tout (Ctrl+A ou Cmd+A) et copiez.",
+    "step3": "Collez ici. Vous pouvez coller plusieurs pages à la suite.",
+    "field": "Page copiée",
+    "import": "Importer les offres",
+    "done_one": "{{count}} offre trouvée, dont {{added}} nouvelle(s). Les notes apparaissent dans les résultats d'ici une minute.",
+    "done_other": "{{count}} offres trouvées, dont {{added}} nouvelles. Les notes apparaissent dans les résultats d'ici une minute.",
+    "none": "Aucune offre trouvée dans ce texte. Copiez toute la page de résultats et réessayez.",
+    "truncated": "Le texte était très long : seule la première partie a été lue. Importez le reste séparément."
   }
 }

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, CircleAlert, Loader2, Pause, Play, Search, X } from 'lucide-react'
 import { ALL_COUNTRIES, REGIONS } from '@shared/countries'
+import { AD_LANGUAGES, languageCode } from '@shared/languages'
 import {
   MAX_COUNTRIES,
   type DropReason,
@@ -12,11 +13,11 @@ import {
   type SearchStatus,
   type WorkMode
 } from '@shared/types'
-import { Alert, Button, Card, CardHeader, Chip, Field, PageHeader } from '../components/ui'
+import { Alert, Button, Card, CardHeader, Chip, Field, PageHeader, Select } from '../components/ui'
 import { Combobox, TagPicker } from '../components/pickers'
 import { EXCLUDE_OPTIONS, SKILL_OPTIONS } from '../lib/lists'
 import { call, useIpc } from '../lib/api'
-import { countryName } from '../lib/format'
+import { countryName, languageLabel } from '../lib/format'
 import { useNav } from '../lib/nav'
 
 const WORK_MODES: WorkMode[] = ['remote', 'hybrid', 'onsite']
@@ -43,7 +44,18 @@ export function SearchPage() {
   const targets = useIpc('targets:list')
   const last = useIpc('search:lastFilters')
   const [edited, setFilters] = useState<SearchFilters | null>(null)
-  const filters: SearchFilters = edited ?? { ...EMPTY, ...(last.data ?? {}) }
+  const settings = useIpc('settings:get')
+  const profile = useIpc('profile:get')
+  // Until the user picks, search in the languages on their profile.
+  const spoken = (profile.data?.languages ?? [])
+    .map((l) => languageCode(l.language))
+    .filter((c): c is string => !!c)
+  const filters: SearchFilters = edited ?? {
+    ...EMPTY,
+    languages: spoken,
+    ...(last.data ?? {})
+  }
+  const languageChoices = [...new Set([...AD_LANGUAGES, ...(filters.languages ?? [])])]
   const [error, setError] = useState('')
   const [region, setRegion] = useState<string>('europe')
   const status = useIpc('search:status', undefined, {
@@ -202,6 +214,34 @@ export function SearchPage() {
                 ))}
               </div>
             </Field>
+            <Field label={t('search.languages')} hint={t('search.languagesHint')}>
+              <div className="flex flex-wrap gap-2">
+                {languageChoices.map((l) => (
+                  <Chip
+                    key={l}
+                    active={filters.languages?.includes(l) ?? false}
+                    onClick={() => set({ languages: toggle(filters.languages ?? [], l) })}
+                  >
+                    {languageLabel(l)}
+                  </Chip>
+                ))}
+              </div>
+            </Field>
+            <Field label={t('search.experience')} hint={t('search.experienceHint')}>
+              <Select
+                value={String(filters.maxExperience ?? '')}
+                onChange={(e) =>
+                  set({ maxExperience: e.target.value === '' ? null : Number(e.target.value) })
+                }
+              >
+                <option value="">{t('search.experienceAny')}</option>
+                {[0, 1, 2, 3, 5].map((n) => (
+                  <option key={n} value={n}>
+                    {t('search.experienceMax', { count: n })}
+                  </option>
+                ))}
+              </Select>
+            </Field>
             <Field label={t('search.postedWithin')}>
               <div className="flex flex-wrap gap-2">
                 {POSTED.map((p) => (
@@ -235,6 +275,15 @@ export function SearchPage() {
             </div>
           </div>
         </Card>
+
+        {settings.data && settings.data.ai?.provider !== 'claude' && (
+          <Alert tone="blue">
+            <span>{t('search.claudeHint')} </span>
+            <button className="font-medium underline" onClick={() => go('settings')}>
+              {t('search.openSettings')}
+            </button>
+          </Alert>
+        )}
 
         {error && <Alert tone="red">{error}</Alert>}
 
@@ -372,6 +421,16 @@ export function SearchProgress() {
         ) : (
           s.message && <p className="text-xs text-amber-700 dark:text-amber-300">{s.message}</p>
         )}
+        {!!s.rankCapped && (
+          <p className="text-xs text-slate-500">
+            {t('search.rankCapped', { count: s.rankCapped })}
+          </p>
+        )}
+        {s.claudeUsage && s.claudeUsage.fiveHour !== null && (
+          <p className="text-xs text-slate-500" data-testid="claude-usage">
+            {t('search.claudeUsage', { percent: s.claudeUsage.fiveHour })}
+          </p>
+        )}
         {!!s.preRankSkipped && (
           <p className="text-xs text-slate-500" data-testid="prerank-skipped">
             {t('search.preRankSkipped', { count: s.preRankSkipped })}
@@ -389,9 +448,20 @@ function ModelOffline({ info }: { info: NonNullable<SearchStatus['modelOffline']
   return (
     <div className="mt-2" data-testid="model-offline">
       <Alert tone="red">
-        <p className="font-medium">{t('search.modelOffline.title', { provider: info.provider })}</p>
+        <p className="font-medium">
+          {t(
+            info.reason === 'planLimit'
+              ? 'search.modelOffline.titleLimit'
+              : 'search.modelOffline.title',
+            { provider: info.provider }
+          )}
+        </p>
         <p className="mt-1">
-          {t(`search.modelOffline.${info.reason}`, { provider: info.provider, url: info.baseUrl })}
+          {t(`search.modelOffline.${info.reason}`, {
+            provider: info.provider,
+            url: info.baseUrl,
+            time: info.resetsAt ? new Date(info.resetsAt).toLocaleString() : ''
+          })}
         </p>
         {failed && <p className="mt-1">{t('search.modelOffline.stillDown')}</p>}
         <div className="mt-2">

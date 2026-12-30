@@ -1,14 +1,25 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ExternalLink } from 'lucide-react'
+import { useQueryClient } from '@tanstack/react-query'
+import { ClipboardPaste, ExternalLink } from 'lucide-react'
 import { ALL_COUNTRIES } from '@shared/countries'
-import { googleJobsUrl, indeedUrl, linkedInUrl, type ExternalQuery } from '@shared/externalSearch'
+import { externalSites, type ExternalQuery } from '@shared/externalSearch'
 import type { EmploymentType, PostedWithin, WorkMode } from '@shared/types'
-import { Button, Card, CardHeader, Chip, Field, PageHeader } from '../components/ui'
+import {
+  Alert,
+  Button,
+  Card,
+  CardHeader,
+  Chip,
+  Field,
+  PageHeader,
+  Textarea
+} from '../components/ui'
 import { Combobox } from '../components/pickers'
 import { call, useIpc } from '../lib/api'
 import { countryName } from '../lib/format'
 import { useTitleOptions } from '../lib/lists'
+import { useNav } from '../lib/nav'
 import { AddJobByUrl } from './SourcesPage'
 
 const MODES: WorkMode[] = ['remote', 'hybrid', 'onsite']
@@ -16,8 +27,9 @@ const TYPES: EmploymentType[] = ['full_time', 'part_time', 'internship', 'contra
 const POSTED: PostedWithin[] = ['1d', '3d', '7d', '14d', '30d', 'any']
 
 /**
- * LinkedIn and Indeed forbid automated reading, so the app only opens a
- * ready-made search there; the user pastes back the jobs they like.
+ * LinkedIn, Indeed and similar sites forbid automated reading, so the app only
+ * opens a ready-made search there; the user copies back the results page or the
+ * jobs they like.
  */
 export function ExternalPage() {
   const { t } = useTranslation()
@@ -103,23 +115,107 @@ export function ExternalPage() {
               </div>
             </Field>
             <div className="flex flex-wrap gap-2 md:col-span-2">
-              <Button variant="primary" disabled={!shownTitle} onClick={() => open(linkedInUrl(q))}>
-                <ExternalLink className="size-4" aria-hidden />
-                {t('external.open', { site: 'LinkedIn' })}
-              </Button>
-              <Button variant="primary" disabled={!shownTitle} onClick={() => open(indeedUrl(q))}>
-                <ExternalLink className="size-4" aria-hidden />
-                {t('external.open', { site: 'Indeed' })}
-              </Button>
-              <Button disabled={!shownTitle} onClick={() => open(googleJobsUrl(q))}>
-                <ExternalLink className="size-4" aria-hidden />
-                {t('external.open', { site: 'Google Jobs' })}
-              </Button>
+              {externalSites(q).map((site, i) => (
+                <Button
+                  key={site.name}
+                  variant={i < 2 ? 'primary' : undefined}
+                  disabled={!shownTitle}
+                  onClick={() => open(site.url)}
+                >
+                  <ExternalLink className="size-4" aria-hidden />
+                  {t('external.open', { site: site.name })}
+                </Button>
+              ))}
             </div>
           </div>
         </Card>
+        <PasteImport />
         <AddJobByUrl startOpen />
       </div>
     </div>
+  )
+}
+
+/** Imports every job of a results page or alert email the user copied. */
+function PasteImport() {
+  const { t } = useTranslation()
+  const qc = useQueryClient()
+  const go = useNav((s) => s.go)
+  const [text, setText] = useState('')
+  // The clipboard's HTML carries the links the plain text lacks.
+  const [html, setHtml] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<{ tone: 'green' | 'amber' | 'red'; text: string } | null>(null)
+  const run = async (): Promise<void> => {
+    setBusy(true)
+    setNote(null)
+    try {
+      const r = await call('jobs:importPasted', { text, html })
+      void qc.invalidateQueries({ queryKey: ['search:results'] })
+      setNote({
+        tone: r.found ? 'green' : 'amber',
+        text: r.found
+          ? [
+              t('paste.done', { count: r.found, added: r.added }),
+              r.truncated ? t('paste.truncated') : ''
+            ]
+              .filter(Boolean)
+              .join(' ')
+          : t('paste.none')
+      })
+      if (r.found) {
+        setText('')
+        setHtml('')
+      }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      setNote({ tone: 'red', text: msg === 'noModel' ? t('apply.error.noModel') : msg })
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card>
+      <CardHeader title={t('paste.title')} description={t('paste.hint')} />
+      <div className="grid grid-cols-1 gap-4 p-5">
+        <ol className="grid list-decimal gap-1 pl-5 text-sm text-slate-600 dark:text-slate-400">
+          <li>{t('paste.step1')}</li>
+          <li>{t('paste.step2')}</li>
+          <li>{t('paste.step3')}</li>
+        </ol>
+        <Field label={t('paste.field')}>
+          <Textarea
+            rows={7}
+            value={text}
+            onPaste={(e) => {
+              const copied = e.clipboardData.getData('text/html')
+              // A second paste adds to the first, so several pages can go in at once.
+              const plain = e.clipboardData.getData('text/plain')
+              const escaped = plain.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+              setHtml((h) => (copied || h ? `${h}\n${copied || `<pre>${escaped}</pre>`}` : ''))
+            }}
+            onChange={(e) => {
+              setText(e.target.value)
+              if (!e.target.value.trim()) setHtml('')
+            }}
+          />
+        </Field>
+        {note && <Alert tone={note.tone}>{note.text}</Alert>}
+        <div className="flex justify-end gap-2">
+          {note?.tone === 'green' && (
+            <Button onClick={() => go('results')}>{t('search.seeResults')}</Button>
+          )}
+          <Button
+            variant="primary"
+            loading={busy}
+            disabled={text.trim().length < 20}
+            onClick={() => void run()}
+          >
+            <ClipboardPaste className="size-4" aria-hidden />
+            {t('paste.import')}
+          </Button>
+        </div>
+      </div>
+    </Card>
   )
 }

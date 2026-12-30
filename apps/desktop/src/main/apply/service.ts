@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type { Application, Cv, Job, JobTarget } from '@shared/types'
 import type { Repo } from '../db/repo'
 import type { LlmClient } from '../ai/client'
+import { RANK_PROMPT_VERSION } from '../prompts'
 import { compileLatex, countPdfPages } from '../cv/tectonic'
 import { cvToHtml, letterToHtml, letterToLatex } from '../cv/render'
 import { prepareApplication } from '../writing/pipeline'
@@ -44,7 +45,7 @@ export class ApplyService {
     const { repo } = this.deps
     const targets = repo.listTargets()
     const cvs = repo.listCvs()
-    const scored = repo.resultsForJobIds([job.id])[0]
+    const scored = repo.resultsForJobIds([job.id], RANK_PROMPT_VERSION)[0]
     const ranked = [...(scored?.scores ?? [])].sort((a, b) => b.score - a.score)
     for (const s of ranked) {
       const t = targets.find((x) => x.id === s.targetId)

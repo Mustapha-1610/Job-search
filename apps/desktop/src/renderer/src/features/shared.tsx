@@ -8,11 +8,18 @@ import {
   Sparkles,
   Zap
 } from 'lucide-react'
-import type { ApplyMode, JobWithScore } from '@shared/types'
+import { siteOf } from '@shared/jobUrl'
+import { checkFilters, type FilterVerdict } from '@shared/match'
+import type { ApplyMode, JobWithScore, SearchFilters } from '@shared/types'
 import { Badge } from '../components/ui'
 import { cn } from '../lib/cn'
-import { countryName, relativeDate } from '../lib/format'
-import { call } from '../lib/api'
+import { countryName, languageLabel, relativeDate } from '../lib/format'
+import { call, useIpc } from '../lib/api'
+
+const PRIMARY =
+  'inline-flex h-9 items-center gap-2 rounded-lg bg-accent-600 px-4 text-sm font-medium text-accent-fg hover:bg-accent-700 disabled:opacity-50'
+const QUIET =
+  'inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
 
 export function ApplyModeBadge({ mode }: { mode: ApplyMode }) {
   const { t } = useTranslation()
@@ -38,6 +45,25 @@ export function ApplyModeBadge({ mode }: { mode: ApplyMode }) {
   )
 }
 
+/** True when the user turned on the features that write and send applications. */
+export function useApplyInApp(): boolean {
+  return useIpc('settings:get').data?.applyInApp ?? false
+}
+
+/** Says which filters an ad breaks or doesn't mention. */
+export function FilterBadges({ verdict }: { verdict: FilterVerdict }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      {verdict.issues.map((i) => (
+        <Badge key={i} tone={verdict.verdict === 'mismatch' ? 'red' : 'amber'}>
+          {t(`results.issue.${verdict.verdict}.${i}`)}
+        </Badge>
+      ))}
+    </>
+  )
+}
+
 export function GradeBadge({ job }: { job: JobWithScore }) {
   const { t } = useTranslation()
   if (!job.best) return <Badge tone="slate">{t('results.notRanked')}</Badge>
@@ -57,7 +83,8 @@ export function JobCard({
   onSelect,
   checked,
   onCheck,
-  onToggleSave
+  onToggleSave,
+  filters
 }: {
   job: JobWithScore
   selected: boolean
@@ -65,8 +92,12 @@ export function JobCard({
   checked?: boolean
   onCheck?: (v: boolean) => void
   onToggleSave: () => void
+  /** Filters of the search these results belong to; shows what an ad breaks or leaves open. */
+  filters?: Partial<SearchFilters> | null
 }) {
   const { t } = useTranslation()
+  const applyInApp = useApplyInApp()
+  const verdict = filters ? checkFilters(job, job.best?.facts, filters) : null
   const notEligible = job.best && !job.best.eligible
   return (
     <div
@@ -98,10 +129,12 @@ export function JobCard({
         <p className="truncate text-xs text-slate-600 dark:text-slate-400">
           {job.company || t('results.unknownCompany')} ·{' '}
           {[job.city, countryName(job.country)].filter(Boolean).join(', ')}
-          {job.workMode !== 'unknown' && ` · ${t(`workMode.${job.workMode}`)}`}
+          {shownMode(job) !== 'unknown' && ` · ${t(`workMode.${shownMode(job)}`)}`}
+          {` · ${sourceCredit(job)}`}
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <ApplyModeBadge mode={job.applyMode} />
+          {applyInApp && <ApplyModeBadge mode={job.applyMode} />}
+          {verdict && <FilterBadges verdict={verdict} />}
           {job.applied && (
             <Badge tone="blue">
               <CheckCircle2 className="size-3" aria-hidden />
@@ -137,13 +170,17 @@ export function JobCard({
 export function JobDetail({
   job,
   onApply,
+  onMarkApplied,
   applying
 }: {
   job: JobWithScore
   onApply: () => void
+  onMarkApplied: (applied: boolean) => void
   applying: boolean
 }) {
   const { t } = useTranslation()
+  const applyInApp = useApplyInApp()
+  const facts = job.best?.facts
   const salary = job.best?.salaryText || job.salaryText
   return (
     <div className="flex h-full flex-col">
@@ -158,33 +195,54 @@ export function JobDetail({
           <GradeBadge job={job} />
         </div>
         <div className="mt-3 flex flex-wrap gap-1.5">
-          <ApplyModeBadge mode={job.applyMode} />
-          {job.workMode !== 'unknown' && <Badge>{t(`workMode.${job.workMode}`)}</Badge>}
-          {job.employmentType !== 'unknown' && (
-            <Badge>{t(`employment.${job.employmentType}`)}</Badge>
+          {applyInApp && <ApplyModeBadge mode={job.applyMode} />}
+          {shownMode(job) !== 'unknown' && <Badge>{t(`workMode.${shownMode(job)}`)}</Badge>}
+          {shownContract(job) !== 'unknown' && (
+            <Badge>{t(`employment.${shownContract(job)}`)}</Badge>
+          )}
+          {facts && facts.minYears !== null && facts.minYears !== undefined && (
+            <Badge>{t('results.years', { count: facts.minYears })}</Badge>
+          )}
+          {facts && facts.languages.length > 0 && (
+            <Badge>{facts.languages.map(languageLabel).join(', ')}</Badge>
           )}
           <Badge>{salary || t('results.salaryNotStated')}</Badge>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onApply}
-            disabled={job.applied || applying}
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-accent-600 px-4 text-sm font-medium text-accent-fg hover:bg-accent-700 disabled:opacity-50"
-          >
-            {job.applied ? t('results.alreadyApplied') : t('results.apply')}
-          </button>
+          {applyInApp && (
+            <button
+              type="button"
+              onClick={onApply}
+              disabled={job.applied || applying}
+              className={PRIMARY}
+            >
+              {job.applied ? t('results.alreadyApplied') : t('results.apply')}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => void call('app:openExternal', job.url)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            className={applyInApp ? QUIET : PRIMARY}
           >
             <ExternalLink className="size-4" aria-hidden />
-            {t('results.viewPosting', { source: sourceCredit(job.sourceId) })}
+            {t(isListPage(job) ? 'results.viewList' : 'results.viewPosting', {
+              source: sourceCredit(job)
+            })}
           </button>
+          {!applyInApp && (
+            <button type="button" onClick={() => onMarkApplied(!job.applied)} className={QUIET}>
+              <CheckCircle2 className="size-4" aria-hidden />
+              {t(job.applied ? 'results.unmarkApplied' : 'results.markApplied')}
+            </button>
+          )}
         </div>
       </div>
       <div className="scroll-thin flex-1 overflow-y-auto p-5">
+        {isListPage(job) && (
+          <p className="mb-4 text-sm text-amber-800 dark:text-amber-300">
+            {t('results.listPageHint', { source: sourceCredit(job) })}
+          </p>
+        )}
         {job.best && (
           <div className="mb-5 grid gap-3 rounded-lg bg-slate-50 p-4 text-sm dark:bg-slate-800/50">
             {job.best.eligibilityNote && (
@@ -196,6 +254,12 @@ export function JobDetail({
                 )}
               >
                 {t(job.best.eligibilityNote)}
+              </p>
+            )}
+            {facts?.openToMeWhy && facts.openToMe !== 'yes' && (
+              <p>
+                <span className="font-medium">{t('results.whoCanApply')}: </span>
+                {facts.openToMeWhy}
               </p>
             )}
             {job.best.reasons.fit && (
@@ -240,4 +304,35 @@ const CREDITS: Record<string, string> = {
   boards: 'careers page',
   manual: 'link'
 }
-export const sourceCredit = (id: string): string => CREDITS[id] ?? id.replace(/^user:/, '')
+
+const SITES: Record<string, string> = {
+  'linkedin.com': 'LinkedIn',
+  'indeed.com': 'Indeed',
+  'welcometothejungle.com': 'Welcome to the Jungle',
+  'hellowork.com': 'HelloWork',
+  'jobteaser.com': 'JobTeaser',
+  'google.com': 'Google'
+}
+
+/** Where a job comes from, as shown to the user. */
+export const sourceCredit = (job: Pick<JobWithScore, 'sourceId' | 'url'>): string => {
+  if (['claude-web', 'pasted', 'manual'].includes(job.sourceId)) {
+    const site = siteOf(job.url)
+    if (site) return SITES[site] ?? site
+  }
+  return CREDITS[job.sourceId] ?? job.sourceId.replace(/^user:/, '')
+}
+
+/** Claude sometimes finds an ad only by name on a page that lists several. */
+const isListPage = (job: JobWithScore): boolean =>
+  job.sourceId === 'claude-web' && job.sourceJobId.includes('#')
+
+// What the AI read in the ad is more reliable than the source's own label.
+const shownMode = (job: JobWithScore): JobWithScore['workMode'] => {
+  const read = job.best?.facts?.workMode
+  return read && read !== 'unknown' ? read : job.workMode
+}
+const shownContract = (job: JobWithScore): JobWithScore['employmentType'] | 'apprenticeship' => {
+  const read = job.best?.facts?.contract
+  return read && read !== 'unknown' ? read : job.employmentType
+}

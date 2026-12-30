@@ -1,4 +1,4 @@
-import type { z } from 'zod'
+import { z } from 'zod'
 import type { CompleteOptions, LlmClient } from './client'
 
 /** Pulls the first JSON object or array out of model text (handles ```json fences and think tags). */
@@ -31,6 +31,13 @@ export function extractJson(text: string): unknown {
   throw new Error('The JSON in the model answer is incomplete')
 }
 
+/** JSON Schema for providers that enforce one (without the dialect line, which some reject). */
+export function jsonSchemaOf(schema: z.ZodType): Record<string, unknown> {
+  const out = z.toJSONSchema(schema, { unrepresentable: 'any' }) as Record<string, unknown>
+  delete out.$schema
+  return out
+}
+
 /**
  * Asks for JSON matching a schema. Works with any provider because it does not
  * rely on provider JSON modes. Retries up to `retries` times, telling the model
@@ -42,6 +49,7 @@ export async function completeJson<S extends z.ZodType>(
   opts: CompleteOptions & { shape: string; retries?: number }
 ): Promise<z.infer<S>> {
   const retries = opts.retries ?? 2
+  const jsonSchema = jsonSchemaOf(schema)
   const system = `${opts.system}\n\nAnswer with ONE JSON value only, no prose, no markdown. Shape:\n${opts.shape}`
   let prompt = opts.prompt
   let lastError = ''
@@ -50,6 +58,7 @@ export async function completeJson<S extends z.ZodType>(
       ...opts,
       system,
       prompt,
+      jsonSchema,
       temperature: opts.temperature ?? 0.2
     })
     try {

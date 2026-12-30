@@ -62,7 +62,7 @@ test.beforeAll(async () => {
      VALUES (?, ?, 'eures', ?, ?, '', ?, ?, ?, 'City', 'hybrid', 'Ad text.', ?, ?)`
   )
   const score = db.prepare(
-    `INSERT INTO job_score (job_id, target_id, prompt_version, score, grade, reasons, eligible) VALUES (?, 1, 'rank-v1', ?, ?, '{"fit":"Good match.","gaps":"","redFlags":""}', 1)`
+    `INSERT INTO job_score (job_id, target_id, prompt_version, score, grade, reasons, eligible) VALUES (?, 1, 'rank-v2', ?, ?, '{"fit":"Good match.","gaps":"","redFlags":""}', 1)`
   )
   const modes = ['auto', 'assisted', 'manual']
   db.transaction(() => {

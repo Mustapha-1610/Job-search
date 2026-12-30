@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { Inbox } from 'lucide-react'
+import { checkFilters } from '@shared/match'
 import type { JobWithScore } from '@shared/types'
 import {
   Alert,
@@ -17,7 +18,7 @@ import {
 import { call, useIpc } from '../lib/api'
 import { countryName } from '../lib/format'
 import { useNav } from '../lib/nav'
-import { JobCard, JobDetail } from './shared'
+import { JobCard, JobDetail, useApplyInApp } from './shared'
 import { SearchProgress } from './SearchPage'
 
 export function useJobActions() {
@@ -37,6 +38,10 @@ export function useJobActions() {
     busy,
     toggleSave: async (job: JobWithScore) => {
       await call('jobs:save', { jobId: job.id, saved: !job.saved })
+      refresh()
+    },
+    markApplied: async (jobId: number, applied: boolean) => {
+      await call('jobs:markApplied', { jobId, applied })
       refresh()
     },
     apply: async (jobIds: number[]) => {
@@ -69,29 +74,46 @@ export function ResultsPage() {
   const [country, setCountry] = useState<string>('all')
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [checked, setChecked] = useState<Set<number>>(new Set())
+  const applyInApp = useApplyInApp()
   const [hideIneligible, setHideIneligible] = useState(true)
-  // C by default, so "Apply to all" never queues poor matches unless the user widens it.
-  const [minGrade, setMinGrade] = useState('E')
+  const [hideMismatch, setHideMismatch] = useState(true)
+  // Weak matches stay out of sight (and out of "Apply to all") until the user widens it.
+  const [minGrade, setMinGrade] = useState('C')
   const [text, setText] = useState('')
 
   const jobs = useMemo(() => results.data?.jobs ?? [], [results.data])
+  const filters = results.data?.filters ?? null
+
+  // Each hidden job is counted under the first rule that hides it.
+  const { shown, hidden } = useMemo(() => {
+    const order = 'ABCDE'
+    const hidden = { mismatch: 0, grade: 0, ineligible: 0 }
+    const shown = jobs.filter((j) => {
+      const breaks = !!filters && checkFilters(j, j.best?.facts, filters).verdict === 'mismatch'
+      if (breaks && hideMismatch) hidden.mismatch++
+      else if (hideIneligible && j.best && !j.best.eligible) hidden.ineligible++
+      else if (j.best && order.indexOf(j.best.grade) > order.indexOf(minGrade)) hidden.grade++
+      else return true
+      return false
+    })
+    return { shown, hidden }
+  }, [jobs, filters, hideMismatch, hideIneligible, minGrade])
+  const hiddenTotal = hidden.mismatch + hidden.grade + hidden.ineligible
+
   const byCountry = useMemo(() => {
     const m = new Map<string, number>()
-    for (const j of jobs) m.set(j.country || '', (m.get(j.country || '') ?? 0) + 1)
+    for (const j of shown) m.set(j.country || '', (m.get(j.country || '') ?? 0) + 1)
     return [...m.entries()].sort((a, b) => b[1] - a[1])
-  }, [jobs])
+  }, [shown])
 
   const visible = useMemo(() => {
-    const order = 'ABCDE'
     const q = text.toLowerCase()
-    return jobs.filter(
+    return shown.filter(
       (j) =>
         (country === 'all' || (j.country || '') === country) &&
-        (!hideIneligible || !j.best || j.best.eligible) &&
-        (!j.best || order.indexOf(j.best.grade) <= order.indexOf(minGrade)) &&
         (!q || `${j.title} ${j.company}`.toLowerCase().includes(q))
     )
-  }, [jobs, country, hideIneligible, minGrade, text])
+  }, [shown, country, text])
 
   const selected = visible.find((j) => j.id === selectedId) ?? visible[0] ?? null
   const applicable = visible.filter((j) => !j.applied && (!j.best || j.best.eligible))
@@ -103,23 +125,25 @@ export function ResultsPage() {
         title={t('results.title')}
         description={t('results.subtitle', { count: jobs.length })}
         actions={
-          <>
-            <Button
-              disabled={checked.size === 0}
-              loading={actions.busy}
-              onClick={() => void actions.apply([...checked]).then(() => setChecked(new Set()))}
-            >
-              {t('results.applySelected', { count: checked.size })}
-            </Button>
-            <Button
-              variant="primary"
-              disabled={applicable.length === 0}
-              loading={actions.busy}
-              onClick={() => void actions.apply(applicable.map((j) => j.id))}
-            >
-              {t('results.applyAll', { count: applicable.length })}
-            </Button>
-          </>
+          applyInApp && (
+            <>
+              <Button
+                disabled={checked.size === 0}
+                loading={actions.busy}
+                onClick={() => void actions.apply([...checked]).then(() => setChecked(new Set()))}
+              >
+                {t('results.applySelected', { count: checked.size })}
+              </Button>
+              <Button
+                variant="primary"
+                disabled={applicable.length === 0}
+                loading={actions.busy}
+                onClick={() => void actions.apply(applicable.map((j) => j.id))}
+              >
+                {t('results.applyAll', { count: applicable.length })}
+              </Button>
+            </>
+          )
         }
       />
       {running && (
@@ -145,7 +169,7 @@ export function ResultsPage() {
               value={country}
               onChange={setCountry}
               items={[
-                { value: 'all', label: `${t('results.allCountries')} (${jobs.length})` },
+                { value: 'all', label: `${t('results.allCountries')} (${shown.length})` },
                 ...byCountry.map(([c, n]) => ({ value: c, label: `${countryName(c)} (${n})` }))
               ]}
             />
@@ -176,7 +200,37 @@ export function ResultsPage() {
               onChange={setHideIneligible}
               label={t('results.hideIneligible')}
             />
+            <Checkbox
+              checked={hideMismatch}
+              onChange={setHideMismatch}
+              label={t('results.hideMismatch')}
+            />
           </div>
+          {hiddenTotal > 0 && (
+            <p
+              className="mb-3 text-sm text-slate-600 dark:text-slate-400"
+              data-testid="hidden-jobs"
+            >
+              {t('results.hidden', {
+                count: hiddenTotal,
+                list: (['mismatch', 'grade', 'ineligible'] as const)
+                  .filter((k) => hidden[k] > 0)
+                  .map((k) => t(`results.hiddenBy.${k}`, { count: hidden[k], grade: minGrade }))
+                  .join(', ')
+              })}{' '}
+              <button
+                type="button"
+                className="font-medium text-accent-700 underline dark:text-accent-100"
+                onClick={() => {
+                  setHideMismatch(false)
+                  setHideIneligible(false)
+                  setMinGrade('E')
+                }}
+              >
+                {t('results.showAll')}
+              </button>
+            </p>
+          )}
           <div className="grid min-h-0 flex-1 grid-cols-[minmax(320px,2fr)_3fr] gap-4">
             <Card className="scroll-thin overflow-y-auto">
               {visible.length === 0 && <Empty title={t('results.noneMatch')} />}
@@ -186,14 +240,18 @@ export function ResultsPage() {
                   job={j}
                   selected={selected?.id === j.id}
                   onSelect={() => setSelectedId(j.id)}
+                  filters={filters}
                   checked={checked.has(j.id)}
-                  onCheck={(v) =>
-                    setChecked((s) => {
-                      const n = new Set(s)
-                      if (v) n.add(j.id)
-                      else n.delete(j.id)
-                      return n
-                    })
+                  onCheck={
+                    applyInApp
+                      ? (v) =>
+                          setChecked((s) => {
+                            const n = new Set(s)
+                            if (v) n.add(j.id)
+                            else n.delete(j.id)
+                            return n
+                          })
+                      : undefined
                   }
                   onToggleSave={() => void actions.toggleSave(j)}
                 />
@@ -205,6 +263,7 @@ export function ResultsPage() {
                   job={selected}
                   applying={actions.busy}
                   onApply={() => void actions.apply([selected.id])}
+                  onMarkApplied={(v) => void actions.markApplied(selected.id, v)}
                 />
               )}
             </Card>
@@ -256,6 +315,7 @@ export function SavedPage() {
                 job={selected}
                 applying={actions.busy}
                 onApply={() => void actions.apply([selected.id])}
+                onMarkApplied={(v) => void actions.markApplied(selected.id, v)}
               />
             )}
           </Card>

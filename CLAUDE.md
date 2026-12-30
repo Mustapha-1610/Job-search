@@ -1,10 +1,10 @@
 # CLAUDE.md: Job Finder (working name)
 
 A desktop app for Windows and macOS that finds jobs on many platforms, ranks them
-against the user's profile with an AI model the user chooses (local or API key),
-writes a tailored CV and cover letter only when the user clicks Apply, and then
-applies automatically where that is allowed, or prepares everything to copy and
-paste where it is not.
+against the user's profile with an AI model the user chooses (their own Claude
+plan, a local model or an API key). Applying from the app (tailored CV, cover
+letter, form filling) exists but is off by default since Dec 2026: the owner uses
+the app to search only, on one computer (see "Implementation notes (Claude engine)").
 
 The app ships the UI, the prompts and the features. The intelligence comes from
 the user's own model. We never host a model and never see user data.
@@ -19,8 +19,9 @@ Do not start a phase until the previous phase's acceptance criteria pass.
 1. **Local first.** All user data (profile, CVs, jobs, applications, API keys)
    stays on the user's machine. API keys live in the OS keychain, never in plain
    files or the database.
-2. **Bring your own model.** Every AI feature must work with any configured
-   provider: a local server (Ollama, LM Studio, llama.cpp) or a hosted API key
+2. **Bring your own model.** The default is the user's own Claude plan through their
+   installed Claude Code program. Every AI feature except the web research source must
+   also work with any other configured provider: a local server (Ollama, LM Studio, llama.cpp) or a hosted API key
    (OpenAI, Anthropic, Google Gemini, Moonshot/Kimi, DeepSeek, Mistral, xAI,
    OpenRouter, or any OpenAI-compatible endpoint).
 3. **One model does everything.** Ranking, extraction and writing (EN/FR/IT and
@@ -48,7 +49,9 @@ Do not start a phase until the previous phase's acceptance criteria pass.
    if they choose a hosted model.)
 10. **Respect platform rules.** No automated applying on platforms whose terms
    forbid it (LinkedIn, Indeed at minimum). No scraping of sites that forbid it.
-   Those platforms are "Manual" only (see 4.3). No CAPTCHA solving, no bot-check
+   Those platforms are "Manual" only (see 4.3). Finding their ads through a search
+   engine's index (Claude's web search) and reading what the user pastes is allowed;
+   opening, logging in to or crawling them from the app is not. No CAPTCHA solving, no bot-check
    evasion.
 11. **Honest capability labels.** Every job shows exactly one apply badge
    (Auto, Assisted, Manual). Never show Auto if we are not sure we can submit.
@@ -206,7 +209,8 @@ releases, and also learn slugs from apply links found in other sources.
 **Any careers page:** schema.org `JobPosting` JSON-LD read from public pages the
 user adds (Phase 10), respecting robots.txt.
 
-**Manual-only (we never search or apply on them automatically):** LinkedIn,
+**Manual-only (the app never opens or applies on them; ads are found only through
+Claude's web search or the user's own paste):** LinkedIn,
 Indeed, Glassdoor, and boards with no open feed whose terms forbid automation
 (e.g. Bayt, GulfTalent, Naukrigulf in the Gulf; Tanitjobs, Keejob in Tunisia).
 The user can paste a job URL from these; we open it in the app browser and build
@@ -459,10 +463,27 @@ tracking, email follow-ups, optional separate writing model.
 - Company hiring pages: `data/companies.json` (about 2,600 boards with job counts per
   country) is rebuilt by the "Board census" workflow from the curated list,
   `data/board-candidates.json` and SmartRecruiters discovery. A search reads at most
-  400 boards, picked by job counts in the chosen countries (`pickBoards`).
+  1,000 boards; the chosen countries take turns, busiest boards first (`pickBoards`).
 - Sources page groups sources by region/niche (`src/shared/source-sections.ts`), with a
   country filter and bulk on/off (`sources:toggleMany`).
 - Sites checked and rejected, with reasons, are listed in `docs/sources/README.md`.
+
+## Implementation notes (Claude engine, Dec 2026)
+- Provider `claude` (`src/main/ai/claude-code.ts`) runs the user's installed `claude` program
+  as a subprocess. The app never handles Claude credentials. Read `docs/claude-engine.md`
+  before changing it. Personal use only; a public release needs API keys instead.
+- Source `claude-web` (`src/main/connectors/claude-web.ts`) runs research rounds ("lanes") in
+  French and English. Sites in `NEVER_OPEN` are found through the search index and never
+  opened. Links that no search returned are dropped. Terms: `docs/sources/claude-web.md`.
+- Filters are strict and live in code: once before grading and again on the facts the model
+  read in the ad (`src/shared/match.ts`). The model never decides whether a filter matches.
+- Ranking prompt `rank-v2` grades in batches and returns facts (contract, work mode, years,
+  languages, open to the user). Changing it means bumping `RANK_PROMPT_VERSION`.
+- Paste import (`src/main/search/paste.ts`): a copied results page or alert email becomes jobs.
+- Settings `applyInApp` (default off) shows the apply features; `claudeSearchDepth` sets rounds
+  and how many ads get a model grade.
+- Test env vars: `JF_CLAUDE_PATH` (program to run), `JF_LIVE_CLAUDE=<round ids>` with
+  `npm run test:live -- claude-web` (uses plan quota), `JF_LIVE_OUT`, `JF_LIVE_CV`.
 
 ---
 

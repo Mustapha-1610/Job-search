@@ -9,6 +9,7 @@ import { Repo } from '../../src/main/db/repo'
 import { checkEligibility } from '../../src/main/search/eligibility'
 import { plausibleForTarget } from '../../src/main/search/keywords'
 import { ModelOfflineError } from '../../src/main/ai/local-server'
+import { RANK_PROMPT_VERSION } from '../../src/main/prompts'
 import { SearchService } from '../../src/main/search/service'
 
 const migrationsFolder = join(__dirname, '../../drizzle')
@@ -139,7 +140,7 @@ describe('search', () => {
     const second = repo.createRun(filters)
     await service.run(second, filters, new AbortController().signal)
     expect(calls).toBe(afterFirst)
-    const results = repo.resultsForRun(second, 'rank-v1')
+    const results = repo.resultsForRun(second, RANK_PROMPT_VERSION)
     expect(results[0]?.best?.grade).toBe('B')
   })
 
@@ -265,7 +266,7 @@ describe('search', () => {
     const run = repo.createRun(filters)
     await withModel.run(run, filters, new AbortController().signal)
     expect(calls).toBeGreaterThan(0)
-    expect(repo.resultsForRun(run, 'rank-v1')[0]?.best?.score).toBe(90)
+    expect(repo.resultsForRun(run, RANK_PROMPT_VERSION)[0]?.best?.score).toBe(90)
   })
 
   it('fetches the full ad once before the model ranks a short summary', async () => {
@@ -363,7 +364,7 @@ describe('pre-filter before the model', () => {
     await service.run(run, filters, new AbortController().signal)
     expect(prompts.length).toBe(1)
     expect(prompts[0]).toContain('Fullstack Developer')
-    const results = repo.resultsForRun(run, 'rank-v1')
+    const results = repo.resultsForRun(run, RANK_PROMPT_VERSION)
     expect(results.find((r) => r.title === 'Heating Engineer')?.best).toBeTruthy()
   })
 })

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { findTitle } from '@shared/jobTitles'
 import type {
   AiSettings,
+  ClaudeSearchDepth,
   Cv,
   Job,
   JobTarget,
@@ -14,14 +15,31 @@ import type { Repo } from '../db/repo'
 import type { LlmClient } from '../ai/client'
 import { cosineSimilarity, thresholdFor, type Embedder } from '../ai/embed'
 import { contentToText } from '../cv/latex'
-import { gradeFor, rankJob } from '../ai/tasks'
-import { ensureLocalServer, ModelOfflineError } from '../ai/local-server'
+import { readPasted } from './paste'
+import { capScore, gradeFor, rankJobs, type RankResult } from '../ai/tasks'
+import { ensureModel } from '../ai/ensure'
+import { ModelOfflineError } from '../ai/offline'
 import { KEYWORD_SCORE_VERSION, RANK_PROMPT_VERSION } from '../prompts'
 import { boardFromUrl } from '../connectors/ats'
 import { createContext } from '../connectors/registry'
-import type { CompanyBoard, NormalizedJob, SearchQuery, SourceConnector } from '../connectors/types'
+import {
+  CLOSED_AD,
+  type CompanyBoard,
+  type NormalizedJob,
+  type SearchQuery,
+  type SourceConnector
+} from '../connectors/types'
 import { checkEligibility } from './eligibility'
-import { heuristicScore, matchesTarget, plausibleForTarget, targetKeywords } from './keywords'
+import { internshipOnly } from '../connectors/util'
+import {
+  heuristicScore,
+  internKeywords,
+  internPhrases,
+  matchesTarget,
+  plausibleForTarget,
+  searchLanguages,
+  targetKeywords
+} from './keywords'
 
 const DAYS: Record<SearchFilters['postedWithin'], number | null> = {
   '1d': 1,
@@ -45,7 +63,8 @@ export function fingerprints(j: NormalizedJob): { fingerprint: string; altKey: s
   const fingerprint = createHash('sha1').update(`${j.sourceId}|${j.sourceJobId}`).digest('hex')
   const altKey = createHash('sha1')
     .update(
-      `${normalizeKey(j.company)}|${normalizeKey(j.title)}|${normalizeKey(j.city || j.country)}`
+      // Without a company name, equal titles in one city are not the same job.
+      `${normalizeKey(j.company) || j.sourceJobId}|${normalizeKey(j.title)}|${normalizeKey(j.city || j.country)}`
     )
     .digest('hex')
   return { fingerprint, altKey }
@@ -54,9 +73,17 @@ export function fingerprints(j: NormalizedJob): { fingerprint: string; altKey: s
 export function buildQuery(filters: SearchFilters, targets: JobTarget[]): SearchQuery {
   const chosen = targets.filter((t) => filters.targetIds.includes(t.id))
   const days = DAYS[filters.postedWithin]
+  const interns = internshipOnly(filters)
+  const languages = searchLanguages(filters.countries, filters.languages)
   return {
     ...filters,
-    keywords: [...new Set([...chosen.flatMap(targetKeywords), ...filters.includeKeywords])],
+    keywords: [
+      ...new Set([
+        ...chosen.flatMap(targetKeywords),
+        ...(interns ? chosen.flatMap(internKeywords) : []),
+        ...filters.includeKeywords
+      ])
+    ],
     excludeKeywords: [
       ...new Set([...filters.excludeKeywords, ...chosen.flatMap((t) => t.excludeKeywords)])
     ],
@@ -65,12 +92,16 @@ export function buildQuery(filters: SearchFilters, targets: JobTarget[]): Search
       const std = findTitle(t.label)
       return {
         terms: [...new Set([...targetKeywords(t), ...filters.includeKeywords])],
+        ...(interns ? { intern: internPhrases(t, languages) } : {}),
         remotive: std?.remotive,
         family: std?.family
       }
     })
   }
 }
+
+/** Ads the AI reads per search on a subscription, so one wide search can't use up the plan. */
+const RANK_LIMIT: Record<ClaudeSearchDepth, number> = { quick: 120, normal: 300, deep: 700 }
 
 interface WorkItem {
   jobId: number
@@ -121,7 +152,21 @@ export class SearchService {
   }
 
   private goOffline(err: ModelOfflineError): void {
-    this.status.modelOffline = { provider: err.provider, baseUrl: err.baseUrl, reason: err.reason }
+    this.status.modelOffline = {
+      provider: err.provider,
+      baseUrl: err.baseUrl,
+      reason: err.reason,
+      ...(err.resetsAt ? { resetsAt: err.resetsAt } : {})
+    }
+  }
+
+  /** Waits until the user presses Retry, or until a reached plan limit resets. */
+  private async waitForModel(signal: AbortSignal): Promise<void> {
+    while (this.status.modelOffline && !signal.aborted) {
+      const reset = this.status.modelOffline.resetsAt
+      if (reset && Date.now() > Date.parse(reset) + 60_000) delete this.status.modelOffline
+      else await new Promise((r) => setTimeout(r, 300))
+    }
   }
 
   /**
@@ -132,7 +177,7 @@ export class SearchService {
     const ai = this.deps.repo.getSettings().ai
     if (!ai) return false
     try {
-      await (this.deps.ensureModel ?? ensureLocalServer)(ai)
+      await (this.deps.ensureModel ?? ensureModel)(ai)
       delete this.status.modelOffline
       return true
     } catch (err) {
@@ -257,8 +302,10 @@ export class SearchService {
     for (const job of jobs) {
       const eligible = checkEligibility(profile, job).eligible
       for (const t of targets) {
-        if (!matchesTarget(t, job.title, job.description) && targets.length > 1) continue
-        const useModel = !!llm && eligible && plausibleForTarget(t, job.title)
+        // Claude already searched by role, in any language, so titles need no keyword check.
+        const chosen = job.sourceId === 'claude-web'
+        if (!chosen && !matchesTarget(t, job.title, job.description) && targets.length > 1) continue
+        const useModel = !!llm && eligible && (chosen || plausibleForTarget(t, job.title))
         const version = useModel ? RANK_PROMPT_VERSION : KEYWORD_SCORE_VERSION
         if (repo.hasScore(job.id, t.id, version)) continue
         if (!useModel && llm && repo.hasScore(job.id, t.id, RANK_PROMPT_VERSION)) continue
@@ -270,69 +317,128 @@ export class SearchService {
     if (ai && work.some((w) => w.useModel)) {
       for (;;) {
         try {
-          await (this.deps.ensureModel ?? ensureLocalServer)(ai)
+          await (this.deps.ensureModel ?? ensureModel)(ai)
           break
         } catch (err) {
           if (!(err instanceof ModelOfflineError)) break
           this.goOffline(err)
-          while (this.status.modelOffline && !signal.aborted)
-            await new Promise((r) => setTimeout(r, 300))
+          await this.waitForModel(signal)
           if (signal.aborted) return
         }
       }
     }
     await this.preRank(work, jobs, signal)
-    // Keyword scores are instant, so do them first; then the model works through
-    // the rest, closest matches first.
-    work.sort(
-      (a, b) => Number(a.useModel) - Number(b.useModel) || (b.similarity ?? 0) - (a.similarity ?? 0)
-    )
+    if (llm?.usage) this.capWork(work, jobs)
     this.status.toRank = work.length
     const cvs = new Map(repo.listCvs().map((c) => [c.id, c]))
-    const withDetails = new Map(
+    const byId = new Map(jobs.map((j) => [j.id, j]))
+    // Keyword scores are instant, so do them first; then the model works through
+    // the rest, closest matches first, so a plan limit never hides the best jobs.
+    for (const item of work.filter((w) => !w.useModel)) {
+      this.scoreByKeywords(byId.get(item.jobId)!, item.target)
+      this.status.ranked++
+    }
+    const queue = this.batches(
+      work.filter((w) => w.useModel),
+      byId,
+      llm?.batchSize ?? 1
+    )
+    const details = new Map(
       this.deps
         .connectors()
         .filter((c) => c.details)
         .map((c) => [c.id, c])
     )
-    const detailed = new Set<number>()
-    for (const item of work) {
-      while (this.rankPaused && !signal.aborted) await new Promise((r) => setTimeout(r, 300))
-      if (signal.aborted) return
-      const job = jobs.find((j) => j.id === item.jobId)!
-      const source = withDetails.get(job.sourceId)
-      if (item.useModel && source && !detailed.has(job.id) && job.description.length < 400) {
+    const fetched = new Map<number, Promise<void>>()
+    const worker = async (): Promise<void> => {
+      for (let batch = queue.shift(); batch; batch = queue.shift()) {
+        while (this.rankPaused && !signal.aborted) await new Promise((r) => setTimeout(r, 300))
+        if (signal.aborted) return
         // Short summaries rank badly; fetch the full ad once before the model reads it.
-        detailed.add(job.id)
-        try {
-          const ctx = createContext(signal, () => {}, this.deps.fetchImpl)
-          const text = await source.details!(job.sourceJobId, ctx)
-          if (text && text.length > job.description.length) {
-            job.description = text
-            repo.setJobDescription(job.id, text)
-          }
-        } catch {
-          // Keep the summary; ranking still works on the title.
-        }
-      }
-      for (;;) {
-        try {
-          await this.scoreJob(job, item.target, item.useModel ? llm : null, cvs, signal)
-        } catch (err) {
+        await Promise.all(
+          batch.jobs.map((job) => {
+            const source = details.get(job.sourceId)
+            if (!source || job.description.length >= 400) return
+            if (!fetched.has(job.id)) fetched.set(job.id, this.fullAd(job, source, signal))
+            return fetched.get(job.id)
+          })
+        )
+        for (;;) {
           if (signal.aborted) return
-          if (err instanceof ModelOfflineError) {
-            // Wait for the user to start the model (Retry), then score this job again.
-            this.goOffline(err)
-            while (this.status.modelOffline && !signal.aborted)
-              await new Promise((r) => setTimeout(r, 300))
+          try {
+            await this.scoreBatch(batch.jobs, batch.target, llm!, cvs, signal)
+          } catch (err) {
             if (signal.aborted) return
-            continue
+            if (err instanceof ModelOfflineError) {
+              // Wait for the user to fix the model (Retry), then score this batch again.
+              this.goOffline(err)
+              await this.waitForModel(signal)
+              continue
+            }
+            this.status.message = err instanceof Error ? err.message : String(err)
           }
-          this.status.message = err instanceof Error ? err.message : String(err)
+          break
         }
-        break
+        this.status.claudeUsage = llm!.usage?.() ?? null
+        this.status.ranked += batch.jobs.length
       }
-      this.status.ranked++
+    }
+    await Promise.all(Array.from({ length: llm?.concurrency ?? 1 }, worker))
+  }
+
+  /** Keeps the most promising ads for the model; the others get a keyword score. */
+  private capWork(work: WorkItem[], jobs: Job[]): void {
+    const limit = RANK_LIMIT[this.deps.repo.getSettings().claudeSearchDepth]
+    const byId = new Map(jobs.map((j) => [j.id, j]))
+    const rest = work
+      .filter((w) => w.useModel)
+      .map((w) => ({ w, n: this.promise(w, byId.get(w.jobId)!) }))
+      .sort((a, b) => b.n - a.n)
+      .slice(limit)
+    for (const { w } of rest) w.useModel = false
+    this.status.rankCapped = rest.length
+  }
+
+  /** How promising a job looks before the model reads it, 0 to 1. */
+  private promise(w: WorkItem, job: Job): number {
+    // What Claude found on the web already went through the request once.
+    if (job.sourceId === 'claude-web' || job.sourceId === 'pasted') return 1
+    return w.similarity ?? heuristicScore(w.target, job.title, job.description) / 100
+  }
+
+  /** Groups the work per target into requests of at most `size` ads, best candidates first. */
+  private batches(
+    work: WorkItem[],
+    byId: Map<number, Job>,
+    size: number
+  ): { target: JobTarget; jobs: Job[] }[] {
+    const sorted = work
+      .map((w) => ({ w, n: this.promise(w, byId.get(w.jobId)!) }))
+      .sort((a, b) => b.n - a.n)
+    const out: { target: JobTarget; jobs: Job[] }[] = []
+    const open = new Map<number, { target: JobTarget; jobs: Job[] }>()
+    for (const { w } of sorted) {
+      let batch = open.get(w.target.id)
+      if (!batch || batch.jobs.length >= size) {
+        batch = { target: w.target, jobs: [] }
+        open.set(w.target.id, batch)
+        out.push(batch)
+      }
+      batch.jobs.push(byId.get(w.jobId)!)
+    }
+    return out
+  }
+
+  private async fullAd(job: Job, source: SourceConnector, signal: AbortSignal): Promise<void> {
+    try {
+      const ctx = createContext(signal, () => {}, this.deps.fetchImpl)
+      const text = await source.details!(job.sourceJobId, ctx)
+      if (text && (text === CLOSED_AD || text.length > job.description.length)) {
+        job.description = text
+        this.deps.repo.setJobDescription(job.id, text)
+      }
+    } catch {
+      // Keep the summary; ranking still works on the title.
     }
   }
 
@@ -386,69 +492,125 @@ export class SearchService {
     }
   }
 
-  /** Scores one job for one target with the model, or by keywords when llm is null. */
-  private async scoreJob(
-    job: Job,
+  private scoreByKeywords(job: Job, target: JobTarget): void {
+    const { repo } = this.deps
+    const elig = checkEligibility(repo.getProfile(), job)
+    const score = heuristicScore(target, job.title, job.description)
+    repo.saveScore(
+      {
+        jobId: job.id,
+        targetId: target.id,
+        eligible: elig.eligible,
+        eligibilityNote: elig.noteKey,
+        score,
+        grade: gradeFor(score),
+        reasons: { fit: '', gaps: '', redFlags: '' },
+        salaryText: job.salaryText,
+        adLanguage: ''
+      },
+      KEYWORD_SCORE_VERSION,
+      'keywords'
+    )
+  }
+
+  /** Lets the model judge a batch of ads for one target and stores the scores. */
+  private async scoreBatch(
+    jobs: Job[],
     target: JobTarget,
-    llm: LlmClient | null,
+    llm: LlmClient,
     cvs: Map<number, Cv>,
     signal: AbortSignal
   ): Promise<void> {
-    const { repo } = this.deps
-    const profile = repo.getProfile()
-    const settings = repo.getSettings()
-    const elig = checkEligibility(profile, job)
-    const base = {
-      jobId: job.id,
-      targetId: target.id,
-      eligible: elig.eligible,
-      eligibilityNote: elig.noteKey
+    const profile = this.deps.repo.getProfile()
+    const input = {
+      targetLabel: target.label,
+      cv: target.cvId ? (cvs.get(target.cvId)?.content ?? null) : null,
+      profile,
+      uiLanguage: this.deps.repo.getSettings().uiLanguage,
+      signal
     }
-    if (llm) {
-      const r = await rankJob(llm, {
-        job,
-        targetLabel: target.label,
-        cv: target.cvId ? (cvs.get(target.cvId)?.content ?? null) : null,
-        uiLanguage: settings.uiLanguage,
-        signal
-      })
-      repo.saveScore(
-        {
-          ...base,
-          score: Math.round(r.score),
-          grade: gradeFor(r.score),
-          reasons: { fit: r.fit, gaps: r.gaps, redFlags: r.redFlags },
-          salaryText: r.salary || job.salaryText,
-          adLanguage: r.adLanguage
-        },
-        RANK_PROMPT_VERSION,
-        llm.label
-      )
-    } else {
-      const score = heuristicScore(target, job.title, job.description)
-      repo.saveScore(
-        {
-          ...base,
-          score,
-          grade: gradeFor(score),
-          reasons: { fit: '', gaps: '', redFlags: '' },
-          salaryText: job.salaryText,
-          adLanguage: ''
-        },
-        KEYWORD_SCORE_VERSION,
-        'keywords'
-      )
+    const results = await rankJobs(llm, { ...input, jobs })
+    const missed = jobs.filter((j) => !results.has(j.id))
+    if (missed.length > 0 && missed.length < jobs.length)
+      for (const [id, r] of await rankJobs(llm, { ...input, jobs: missed })) results.set(id, r)
+    for (const job of jobs) {
+      const r = results.get(job.id)
+      if (r) this.saveModelScore(job, target, r, llm.label)
     }
   }
 
-  /** Ranks jobs the user added by hand against every target, right away. */
-  async rankNow(jobIds: number[]): Promise<void> {
+  private saveModelScore(job: Job, target: JobTarget, r: RankResult, model: string): void {
+    const { repo } = this.deps
+    const profile = repo.getProfile()
+    const { facts } = r
+    // Work rights depend on the work mode and contract, so use what the ad really says.
+    const elig = checkEligibility(profile, {
+      ...job,
+      ...(facts && facts.workMode !== 'unknown' ? { workMode: facts.workMode } : {}),
+      ...(facts && facts.contract !== 'unknown'
+        ? { employmentType: facts.contract === 'apprenticeship' ? 'part_time' : facts.contract }
+        : {})
+    })
+    const score = capScore(r, profile)
+    repo.saveScore(
+      {
+        jobId: job.id,
+        targetId: target.id,
+        eligible: elig.eligible,
+        eligibilityNote: elig.noteKey,
+        score,
+        grade: gradeFor(score),
+        reasons: { fit: r.fit, gaps: r.gaps, redFlags: r.redFlags },
+        facts,
+        salaryText: r.salary || job.salaryText,
+        adLanguage: r.adLanguage
+      },
+      RANK_PROMPT_VERSION,
+      model
+    )
+  }
+
+  /**
+   * Stores the jobs in a results page or alert email the user copied, as part of
+   * the latest search, and ranks the new ones in the background.
+   */
+  async importPasted(
+    html: string,
+    text: string
+  ): Promise<{ found: number; added: number; truncated: boolean }> {
+    const { repo } = this.deps
+    const llm = this.deps.llm()
+    if (!llm) throw new Error('noModel')
+    const { jobs, truncated } = await readPasted(llm, html, text)
+    const runId = repo.runForAddedJobs()
+    const added: number[] = []
+    for (const j of jobs) {
+      const { id, isNew } = repo.upsertJob({ ...j, ...fingerprints(j) }, runId)
+      if (isNew) added.push(id)
+    }
+    void this.rankNow(added, repo.runFilters(runId)?.targetIds).catch((err: unknown) => {
+      this.status.message = err instanceof Error ? err.message : String(err)
+    })
+    return { found: jobs.length, added: added.length, truncated }
+  }
+
+  /** Ranks jobs the user added by hand against every target (or only some), right away. */
+  async rankNow(jobIds: number[], only?: number[]): Promise<void> {
     const { repo } = this.deps
     const llm = this.deps.llm()
     const cvs = new Map(repo.listCvs().map((c) => [c.id, c]))
     const jobs = jobIds.map((id) => repo.getJob(id)).filter((j): j is Job => !!j)
-    const signal = AbortSignal.timeout(10 * 60_000)
-    for (const job of jobs)
-      for (const target of repo.listTargets()) await this.scoreJob(job, target, llm, cvs, signal)
+    const signal = AbortSignal.timeout(30 * 60_000)
+    const size = llm?.batchSize ?? 1
+    const targets = repo.listTargets().filter((t) => !only?.length || only.includes(t.id))
+    for (const target of targets) {
+      if (!llm) {
+        for (const job of jobs) this.scoreByKeywords(job, target)
+        continue
+      }
+      const chunks: Job[][] = []
+      for (let i = 0; i < jobs.length; i += size) chunks.push(jobs.slice(i, i + size))
+      await Promise.all(chunks.map((c) => this.scoreBatch(c, target, llm, cvs, signal)))
+    }
   }
 }

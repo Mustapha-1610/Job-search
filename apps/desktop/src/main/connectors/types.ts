@@ -17,19 +17,46 @@ export interface SearchQuery extends SearchFilters {
   /** Earliest posting date wanted, or null for any. */
   since: Date | null
   /** One entry per chosen target: its search words, most common first, and feed categories. */
-  titles: { terms: string[]; remotive?: string; family?: string }[]
+  titles: {
+    terms: string[]
+    /** For internship-only searches: phrases that name an internship, by language. */
+    intern?: { lang: string; term: string }[]
+    remotive?: string
+    family?: string
+  }[]
 }
 
-/** The first `per` search words of every target, interleaved, at most `max`. */
-export function topTerms(q: SearchQuery, per: number, max: number): string[] {
+/**
+ * The first `per` search words of every target, interleaved, at most `max`.
+ * Internship-only searches start with internship phrases ("stage développeur"),
+ * because boards list few of them under the plain job title; `lang` puts the
+ * phrases in that language first, for national boards.
+ */
+export function topTerms(q: SearchQuery, per: number, max: number, lang?: string): string[] {
   const out: string[] = []
   const add = (k: string | undefined): void => {
     if (k && !out.some((x) => x.toLowerCase() === k.toLowerCase())) out.push(k)
   }
-  for (let i = 0; i < per; i++) for (const t of q.titles) add(t.terms[i])
+  const lists = q.titles.map((t) => {
+    const intern = t.intern ?? []
+    const own = lang ? intern.filter((x) => x.lang === lang) : intern
+    const rest = lang ? intern.filter((x) => x.lang !== lang) : []
+    return [...own, ...rest].map((x) => x.term).concat(t.terms)
+  })
+  const internships = q.titles.some((t) => t.intern?.length)
+  const depth = internships ? per + 1 : per
+  for (let i = 0; i < depth; i++) for (const l of lists) add(l[i])
   if (q.titles.length === 0) q.keywords.forEach(add)
-  return out.slice(0, max)
+  return out.slice(0, internships ? max + 1 : max)
 }
+
+/** The same query with the plain job titles, for sources with their own internship filter. */
+export function plainTitles(q: SearchQuery): SearchQuery {
+  return { ...q, titles: q.titles.map((t) => ({ ...t, intern: undefined })) }
+}
+
+/** Returned by `details` when the ad has been taken down since it was found. */
+export const CLOSED_AD = 'This ad is closed: its page is no longer online.'
 
 export interface ConnectorContext {
   fetchJson: <T>(url: string, init?: RequestInit) => Promise<T>

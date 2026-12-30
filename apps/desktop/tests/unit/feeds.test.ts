@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { createContext } from '../../src/main/connectors/registry'
 import { parseFeed, splitTitle } from '../../src/main/connectors/feed'
-import { pickBoards, MAX_BOARDS_PER_SEARCH } from '../../src/main/connectors/boards'
+import { simplifySeasons } from '../../src/main/connectors/apis'
+import {
+  companyBoardsConnector,
+  pickBoards,
+  MAX_BOARDS_PER_SEARCH
+} from '../../src/main/connectors/boards'
 import type { CompanyBoard } from '../../src/main/connectors/types'
 import { guessCountry } from '../../src/shared/countries'
 import { sourceCovers, sourceSection } from '../../src/shared/source-sections'
@@ -96,13 +102,51 @@ describe('pickBoards', () => {
     ])
     expect(
       pickBoards(all, { countries: ['IT'], workModes: ['remote'] }).map((x) => x.slug)
-    ).toEqual(['c', 'b', 'r'])
+    ).toEqual(['c', 'r', 'b'])
+  })
+  it('gives every chosen country its share when there are too many boards', () => {
+    const us = Array.from({ length: MAX_BOARDS_PER_SEARCH }, (_, i) =>
+      b(`us${i}`, ['US'], { US: 900 })
+    )
+    const fr = Array.from({ length: 200 }, (_, i) => b(`fr${i}`, ['FR'], { FR: 2 }))
+    const picked = pickBoards([...us, ...fr], { countries: ['US', 'FR'], workModes: [] })
+    expect(picked.filter((x) => x.countries.includes('FR'))).toHaveLength(200)
   })
   it('caps how many boards one search reads', () => {
     const many = Array.from({ length: MAX_BOARDS_PER_SEARCH + 50 }, (_, i) => b(`s${i}`, ['DE']))
     expect(pickBoards(many, { countries: ['DE'], workModes: [] })).toHaveLength(
       MAX_BOARDS_PER_SEARCH
     )
+  })
+})
+
+describe('internship lists and full ads', () => {
+  it('follows the season of the Simplify list', () => {
+    expect(simplifySeasons(new Date('2026-12-30'))[0]).toBe('SimplifyJobs/Summer2027-Internships')
+    expect(simplifySeasons(new Date('2027-05-01'))[0]).toBe('SimplifyJobs/Summer2027-Internships')
+    expect(simplifySeasons(new Date('2027-08-01'))).toEqual([
+      'SimplifyJobs/Summer2028-Internships',
+      'SimplifyJobs/Summer2027-Internships'
+    ])
+  })
+  it('reads the text SmartRecruiters leaves out of its lists', async () => {
+    const asked: string[] = []
+    const fake = (async (url: string) => {
+      asked.push(url)
+      return Response.json({
+        jobAd: {
+          sections: {
+            jobDescription: { text: '<p>Stage de 6 mois</p>' },
+            qualifications: { text: 'React' }
+          }
+        }
+      })
+    }) as unknown as typeof fetch
+    const ctx = createContext(new AbortController().signal, () => {}, fake)
+    const boards = companyBoardsConnector(() => [])
+    expect(await boards.details!('sr:Acme:744', ctx)).toBe('Stage de 6 mois\n\nReact')
+    expect(asked).toEqual(['https://api.smartrecruiters.com/v1/companies/Acme/postings/744'])
+    expect(await boards.details!('gh:acme:1', ctx)).toBeNull()
   })
 })
 

@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Job Finder",
-    "localNote": "Your data stays on this computer."
+    "localNote": "Your data is stored on this computer."
   },
   "nav": {
     "label": "Main navigation",
@@ -55,7 +55,8 @@
     "full_time": "Full-time",
     "part_time": "Part-time",
     "internship": "Internship",
-    "contract": "Contract"
+    "contract": "Contract",
+    "apprenticeship": "Work-study contract"
   },
   "posted": {
     "1d": "Last 24 hours",
@@ -76,7 +77,7 @@
   "onboarding": {
     "title": "Welcome to Job Finder",
     "subtitle": "Three short steps and you can start searching.",
-    "step1": "Connect an AI model: a local one on this computer, or your own API key.",
+    "step1": "Connect an AI: your Claude subscription (best, it also searches LinkedIn, Indeed and other big sites), a local model, or an API key.",
     "step2": "Add your CV (LaTeX, PDF or Word) and your profile details.",
     "step3": "Create job targets, such as \"Software engineer\", and link each one to a CV.",
     "next": "You can change all of this later in Settings and Profile.",
@@ -85,7 +86,7 @@
   },
   "search": {
     "title": "Search jobs",
-    "subtitle": "Pick what you are looking for and where. The app searches free public job sources, then ranks the results with your model.",
+    "subtitle": "Pick what you are looking for and where. The app searches the big job sites through Claude plus free public sources, then checks every ad against your filters and CV.",
     "filters": "Filters",
     "targets": "Job targets",
     "targetsHint": "Each target uses its own CV and keywords.",
@@ -133,7 +134,9 @@
       "workMode": "work mode",
       "employment": "employment type",
       "excluded": "excluded words",
-      "keywords": "job title"
+      "keywords": "job title",
+      "language": "language",
+      "experience": "seniority"
     },
     "dropTip": {
       "employment": "Most remote jobs are listed as full-time; try leaving employment type empty.",
@@ -145,13 +148,29 @@
     "preRankSkipped_one": "{{count}} job was clearly unrelated to your CV and got a quick keyword score instead of a model grade.",
     "preRankSkipped_other": "{{count}} jobs were clearly unrelated to your CV and got a quick keyword score instead of a model grade.",
     "modelOffline": {
-      "title": "{{provider}} isn't running, so ranking is waiting",
+      "title": "{{provider}} isn't available, so ranking is waiting",
       "notInstalled": "The app couldn't find {{provider}} on this computer to start it. Install or open {{provider}}, then press Retry.",
       "noAnswer": "The app started {{provider}}, but it didn't answer at {{url}} within a minute. Open {{provider}} yourself (or run \"ollama serve\"), then press Retry.",
       "notStartable": "Nothing answers at {{url}}. Start {{provider}}'s server, then press Retry.",
       "stillDown": "Still no answer. Check that the server is running, then try again.",
-      "retry": "Retry"
-    }
+      "retry": "Retry",
+      "titleLimit": "Your Claude plan limit is reached, so ranking is waiting",
+      "claudeMissing": "Claude Code isn't installed on this computer. Install it, sign in with your Claude account, then try again.",
+      "signedOut": "Claude Code is installed but not signed in. Open a terminal, run \"claude\", sign in with your Claude account, then try again.",
+      "planLimit": "It resets at {{time}}. Ranking continues by itself then, as long as the app stays open. The jobs found so far are in Results."
+    },
+    "languages": "Job language",
+    "languagesHint": "Jobs that require another language are left out. Leave empty for any.",
+    "experience": "Experience required",
+    "experienceHint": "Hides ads that ask for more.",
+    "experienceAny": "Any",
+    "experienceMax_one": "Up to {{count}} year",
+    "experienceMax_other": "Up to {{count}} years",
+    "claudeHint": "Connect your Claude subscription to also search LinkedIn, Indeed, StepStone and Welcome to the Jungle, and to get more reliable grades.",
+    "openSettings": "Open Settings",
+    "rankCapped_one": "{{count}} less promising job got a quick keyword score, to save your Claude plan. Choose a deeper search in Settings to have more read.",
+    "rankCapped_other": "{{count}} less promising jobs got a quick keyword score, to save your Claude plan. Choose a deeper search in Settings to have more read.",
+    "claudeUsage": "{{percent}}% of your Claude plan's current 5-hour limit is used."
   },
   "results": {
     "title": "Results",
@@ -173,7 +192,7 @@
     "select": "Select",
     "emptyTitle": "No results yet",
     "emptyHint": "Run a search to see jobs here.",
-    "noneMatch": "No jobs match these filters.",
+    "noneMatch": "No jobs match. Lower the minimum grade or show the hidden jobs.",
     "notEligible": "Not eligible",
     "notRanked": "Not ranked",
     "scoreTitle": "Match score {{score}} of 100",
@@ -184,7 +203,39 @@
     "fit": "Why it fits",
     "gaps": "Gaps",
     "redFlags": "Watch out",
-    "viewPosting": "View on {{source}}"
+    "viewPosting": "Open on {{source}}",
+    "hideMismatch": "Hide jobs that break my filters",
+    "hidden_one": "{{count}} job is hidden: {{list}}.",
+    "hidden_other": "{{count}} jobs are hidden: {{list}}.",
+    "hiddenBy": {
+      "mismatch": "{{count}} outside your filters",
+      "grade": "{{count}} below grade {{grade}}",
+      "ineligible": "{{count}} you can't take"
+    },
+    "showAll": "Show all",
+    "viewList": "Open the list on {{source}}",
+    "listPageHint": "Claude found this ad by name on a page that lists several ads, so the link opens that list on {{source}}. Look for the title there.",
+    "markApplied": "Mark as applied",
+    "unmarkApplied": "Applied (undo)",
+    "whoCanApply": "Who can apply",
+    "years_one": "{{count}} year required",
+    "years_other": "{{count}} years required",
+    "issue": {
+      "mismatch": {
+        "workMode": "Wrong work mode",
+        "employment": "Wrong contract type",
+        "apprenticeship": "Work-study contract",
+        "language": "Needs another language",
+        "experience": "Too much experience",
+        "notOpen": "Not open to you",
+        "closed": "Closed"
+      },
+      "unclear": {
+        "workMode": "Work mode not stated",
+        "employment": "Contract not stated",
+        "notOpen": "Check who can apply"
+      }
+    }
   },
   "saved": {
     "title": "Saved jobs",
@@ -310,7 +361,7 @@
     "added": "Added to your sources.",
     "addSource": "Add to my sources",
     "manualTitle": "Add a job from LinkedIn, Indeed or any site",
-    "manualHint": "Paste a job you found yourself. The app writes your CV and letter for it and gives you a copy-paste pack.",
+    "manualHint": "Paste a job you found yourself. The app grades it against your CV.",
     "manualAdd": "Add a job",
     "jobUrl": "Job link",
     "jobTitle": "Job title",
@@ -334,7 +385,7 @@
     "report": "Report a problem with {{name}}",
     "lastFailed": "Last search failed: {{message}}",
     "saveAndRank": "Save and rank",
-    "rankedResult": "\"{{title}}\" got grade {{grade}} for {{target}}. It's in Saved; open it there to prepare the application.",
+    "rankedResult": "\"{{title}}\" got grade {{grade}} for {{target}}. It's in Saved.",
     "section": {
       "remote": "Remote worldwide",
       "europe": "Europe",
@@ -490,7 +541,7 @@
   },
   "model": {
     "title": "AI model",
-    "hint": "All ranking and writing uses this one model. Local models run on your computer; hosted ones use your own API key.",
+    "hint": "All searching, ranking and writing uses this one model. Your Claude subscription gives the best results and is the only choice that also searches the big job sites.",
     "hardware": "This computer has {{ram}} GB of RAM.",
     "rec": {
       "gemma4_26b": "Suggested local model: Gemma 4 26B A4B (Q4_K_M).",
@@ -521,7 +572,8 @@
     "testOk": "Connected. Reply in {{ms}} ms.",
     "testFail": "Connection failed: {{error}}",
     "unreachable": "Can't reach the model server at {{url}}. Start Ollama (or LM Studio's server) and try again. Ollama runs on port 11434, LM Studio on 1234.",
-    "modelMissing": "The server is running but has no model named \"{{model}}\". Pick one of these: {{list}}"
+    "modelMissing": "The server is running but has no model named \"{{model}}\". Pick one of these: {{list}}",
+    "subscription": "Your subscription"
   },
   "settings": {
     "title": "Settings",
@@ -569,11 +621,13 @@
     },
     "privacyTitle": "Privacy",
     "privacyLocal": "Your profile, CVs, jobs and applications are stored only in a database on this computer.",
-    "privacyModel": "Job ads and your CV are sent only to the AI model you chose. With a local model nothing leaves this computer.",
+    "privacyModel": "Job ads and your CV are sent only to the AI you chose. Web searches never include your name or contact details. With a local model nothing leaves this computer.",
     "privacySources": "Job sites see a normal request for job listings, with no personal data.",
     "privacyNoTracking": "No account, no analytics, no tracking.",
     "crashReports": "Keep crash reports",
-    "crashReportsHint": "If the app crashes, save a report in the data folder so you can attach it when you report a problem. Nothing is sent. Applies after a restart."
+    "crashReportsHint": "If the app crashes, save a report in the data folder so you can attach it when you report a problem. Nothing is sent. Applies after a restart.",
+    "applyInApp": "Write and send applications in the app",
+    "applyInAppHint": "Off: the app only searches. You apply on the site and mark the job as applied. On: the app also tailors your CV, writes letters and fills forms."
   },
   "tour": {
     "progress": "{{n}} of {{total}}",
@@ -591,11 +645,11 @@
     },
     "results": {
       "title": "Read the grades",
-      "body": "Your model grades each job from A to E and says why. The badge shows whether the app can apply for you (Auto), fill the form for you to send (Assisted) or prepare a copy-paste pack (Manual)."
+      "body": "The AI reads each ad, grades it from A to E against your CV and says why. Ads that break your filters are hidden, and anything an ad doesn't say is marked."
     },
     "apply": {
-      "title": "Nothing is sent without you",
-      "body": "When you click Apply, the app tailors your CV and writes the letter, then checks for invented facts. With review on, you approve each application before it goes out."
+      "title": "Apply on the site, track it here",
+      "body": "Open the ad, apply on the site, then mark it as applied so you never do it twice. If you want the app to write CVs and letters too, turn that on in Settings."
     }
   },
   "picker": {
@@ -654,8 +708,8 @@
     }
   },
   "external": {
-    "title": "LinkedIn, Indeed and Google Jobs",
-    "subtitle": "These sites don't allow apps to read their listings, so you browse them yourself. The app opens your search there, then ranks and prepares any job you paste back.",
+    "title": "Big job sites",
+    "subtitle": "LinkedIn, Indeed and similar sites don't let apps read their pages. Claude finds many of their ads through web search; to get everything, browse there yourself and copy the results back.",
     "searchTitle": "Open your search",
     "searchHint": "Opens in your browser with these filters already set.",
     "jobTitle": "Search for",
@@ -678,5 +732,33 @@
     "loose": "More jobs",
     "strict": "Only close matches",
     "turnOff": "Turn off"
+  },
+  "claude": {
+    "checking": "Checking Claude Code on this computer…",
+    "ready": "Claude Code is installed and signed in. Searches use your own Claude plan; the app never sees your password.",
+    "missing": "Claude Code isn't installed on this computer. Install it, open a terminal, run \"claude\" and sign in with your Claude account.",
+    "signedOut": "Claude Code is installed but not signed in. Open a terminal, run \"claude\" and sign in with your Claude account.",
+    "openGuide": "Installation guide",
+    "checkAgain": "Check again",
+    "depth": "How much Claude researches per search",
+    "depthHint": "Deeper searches find more and use more of your plan.",
+    "depthOpt": {
+      "quick": "Quick: 5 rounds, reads up to 120 ads",
+      "normal": "Normal: 9 rounds, reads up to 300 ads",
+      "deep": "Deep: 13 rounds, reads up to 700 ads"
+    }
+  },
+  "paste": {
+    "title": "Import a results page",
+    "hint": "Copy a whole page of results, or a job alert email, and the app picks out every job and grades it.",
+    "step1": "Open your search on the site, or a job alert email.",
+    "step2": "Select everything (Ctrl+A or Cmd+A) and copy it.",
+    "step3": "Paste it here. You can paste several pages one after the other.",
+    "field": "Copied page",
+    "import": "Import jobs",
+    "done_one": "{{count}} job found, {{added}} new. Grades appear in Results in a minute.",
+    "done_other": "{{count}} jobs found, {{added}} new. Grades appear in Results in a minute.",
+    "none": "No jobs found in this text. Copy the whole results page and try again.",
+    "truncated": "The text was very long, so only the first part was read. Import the rest separately."
   }
 }

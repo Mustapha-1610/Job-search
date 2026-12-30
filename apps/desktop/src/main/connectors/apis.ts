@@ -24,8 +24,8 @@ const remoteQuery = (q: SearchQuery): SearchQuery => ({
 })
 
 /** Search words for sources that take a query: the targets' main words, else nothing. */
-const words = (q: SearchQuery, per = 1, max = 3): string[] =>
-  q.keywords.length > 0 ? topTerms(q, per, max) : ['']
+const words = (q: SearchQuery, per = 1, max = 3, lang?: string): string[] =>
+  q.keywords.length > 0 ? topTerms(q, per, max, lang) : ['']
 
 // ── Remote boards ────────────────────────────────────────────────────
 
@@ -422,7 +422,7 @@ export const freeWork: SourceConnector = {
   async *search(q, ctx) {
     const countries = ['FR', 'BE', 'CH', 'LU'].filter((c) => q.countries.includes(c))
     const seen = new Set<number>()
-    for (const term of words(q, 1, 3)) {
+    for (const term of words(q, 1, 3, 'fr')) {
       const params = new URLSearchParams({
         page: '1',
         itemsPerPage: '30'
@@ -498,7 +498,7 @@ export const forem: SourceConnector = {
   covers: coversRegions(['BE']),
   async *search(q, ctx) {
     const seen = new Set<string>()
-    for (const term of words(q, 2, 4)) {
+    for (const term of words(q, 2, 4, 'fr')) {
       const params = new URLSearchParams({ limit: '100', order_by: 'datedebutdiffusion desc' })
       const where: string[] = []
       if (term) where.push(`search("${term.replace(/"/g, '')}")`)
@@ -1055,32 +1055,44 @@ const simplifyCache = new Map<string, { at: number; rows: SimplifyListing[] }>()
 function simplifyConnector(opts: {
   id: string
   name: string
-  repo: string
+  repos: () => string[]
   kind: 'internship' | 'graduate'
 }): SourceConnector {
   const regions = ['US', 'CA', 'GB', 'REMOTE']
   return {
     id: opts.id,
     name: opts.name,
-    homepage: `https://github.com/${opts.repo}`,
+    homepage: `https://github.com/${opts.repos()[0]}`,
     kind: 'job_board',
     regions,
     tags: [opts.kind === 'internship' ? 'internships' : 'graduates', 'tech'],
     applyMode: 'manual',
-    credit: `Simplify (${opts.repo})`,
+    credit: 'Simplify',
     covers: coversRegions(regions),
     relevant: (q) =>
       relevantFor(['software', 'data', 'it', 'product', 'design', 'finance', 'marketing'])(q) &&
       (q.employmentTypes.length === 0 ||
         q.employmentTypes.includes(opts.kind === 'internship' ? 'internship' : 'full_time')),
     async *search(q, ctx) {
-      const url = `https://raw.githubusercontent.com/${opts.repo}/dev/.github/scripts/listings.json`
-      let cached = simplifyCache.get(url)
-      if (!cached || Date.now() - cached.at > 3 * 3_600_000) {
-        cached = { at: Date.now(), rows: await ctx.fetchJson<SimplifyListing[]>(url) }
-        simplifyCache.set(url, cached)
+      const read = async (repo: string): Promise<SimplifyListing[]> => {
+        const url = `https://raw.githubusercontent.com/${repo}/dev/.github/scripts/listings.json`
+        const cached = simplifyCache.get(url)
+        if (cached && Date.now() - cached.at < 3 * 3_600_000) return cached.rows
+        const rows = await ctx.fetchJson<SimplifyListing[]>(url)
+        simplifyCache.set(url, { at: Date.now(), rows })
+        return rows
       }
-      for (const r of cached.rows) {
+      // The new season's list appears during the summer; until then last year's is current.
+      let rows: SimplifyListing[] | null = null
+      for (const repo of opts.repos()) {
+        try {
+          rows = await read(repo)
+          break
+        } catch (err) {
+          if (ctx.signal.aborted || repo === opts.repos().at(-1)) throw err
+        }
+      }
+      for (const r of rows ?? []) {
         if (!r.active || r.is_visible === false) continue
         const loc = (r.locations ?? []).join('; ')
         const workMode = /remote/i.test(loc) ? 'remote' : 'onsite'
@@ -1114,17 +1126,23 @@ function simplifyConnector(opts: {
   }
 }
 
+/** Internship lists to try, newest season first ("Summer 2027" runs from mid-2026 to mid-2027). */
+export function simplifySeasons(now: Date): string[] {
+  const year = now.getUTCFullYear() + (now.getUTCMonth() >= 6 ? 1 : 0)
+  return [year, year - 1].map((y) => `SimplifyJobs/Summer${y}-Internships`)
+}
+
 export const simplifyInternships = simplifyConnector({
   id: 'simplify-internships',
   name: 'Simplify internship list (US, Canada, UK)',
-  repo: 'SimplifyJobs/Summer2026-Internships',
+  repos: () => simplifySeasons(new Date()),
   kind: 'internship'
 })
 
 export const simplifyNewGrad = simplifyConnector({
   id: 'simplify-newgrad',
   name: 'Simplify new-grad list (US, Canada, UK)',
-  repo: 'SimplifyJobs/New-Grad-Positions',
+  repos: () => ['SimplifyJobs/New-Grad-Positions'],
   kind: 'graduate'
 })
 

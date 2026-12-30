@@ -5,13 +5,18 @@ import { baJobsuche, jobtech } from './national'
 import { himalayas, jobicy, remoteok, remotive } from './remote'
 import { feedConnectors } from './feeds'
 import { apiConnectors } from './apis'
+import { claudeWebConnector, type ClaudeWebDeps } from './claude-web'
 import { workableSearch } from './aggregators'
 import type { CompanyBoard, ConnectorContext, SourceConnector } from './types'
 import type { DropReason } from '@shared/types'
 import { explainQuery } from './util'
 
-export function builtInConnectors(extraBoards: () => CompanyBoard[]): SourceConnector[] {
+export function builtInConnectors(
+  extraBoards: () => CompanyBoard[],
+  claudeWeb?: ClaudeWebDeps
+): SourceConnector[] {
   return [
+    ...(claudeWeb ? [claudeWebConnector(claudeWeb)] : []),
     eures,
     baJobsuche,
     jobtech,

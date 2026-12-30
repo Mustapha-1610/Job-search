@@ -35,13 +35,15 @@ const filters = z.object({
   employmentTypes: z.array(z.enum(['full_time', 'part_time', 'internship', 'contract'])),
   postedWithin: z.enum(['1d', '3d', '7d', '14d', '30d', 'any']),
   includeKeywords: z.array(z.string().max(80)),
-  excludeKeywords: z.array(z.string().max(80))
+  excludeKeywords: z.array(z.string().max(80)),
+  languages: z.array(z.string().max(5)).max(10).optional(),
+  maxExperience: z.number().int().min(0).max(30).nullable().optional()
 })
 
 export interface ProviderPresetInfo {
   id: string
   name: string
-  kind: 'local' | 'hosted'
+  kind: 'subscription' | 'local' | 'hosted'
   defaultBaseUrl: string
   needsKey: boolean
   suggestedModels: string[]
@@ -78,6 +80,10 @@ export const contract = {
   ),
   'ai:hardware': channel<{ ramGb: number; cpu: string; recommendation: string }>()(z.undefined()),
   'ai:models': channel<string[]>()(z.string().max(300)),
+  /** Whether Claude Code is installed and signed in on this computer. */
+  'ai:claudeStatus': channel<{ installed: boolean; signedIn: boolean; plan: string }>()(
+    z.undefined()
+  ),
   'ai:hasKey': channel<boolean>()(z.string().max(40)),
   /** Asks the local Ollama server to download a model (used for the pre-rank embedding model). */
   'ai:pullModel': channel<boolean>()(z.string().min(1).max(120)),
@@ -100,7 +106,7 @@ export const contract = {
     ms: number
     reply: string
     error?: string
-    code?: 'unreachable' | 'modelMissing'
+    code?: 'unreachable' | 'modelMissing' | 'claudeMissing' | 'signedOut' | 'planLimit'
     detail?: string
   }>()(z.undefined()),
 
@@ -151,7 +157,12 @@ export const contract = {
   'search:cancel': channel<boolean>()(z.undefined()),
   'search:pauseRanking': channel<boolean>()(z.boolean()),
   'search:retryModel': channel<boolean>()(z.undefined()),
-  'search:results': channel<{ runId: number | null; jobs: JobWithScore[] }>()(id.nullable()),
+  'search:results': channel<{
+    runId: number | null
+    jobs: JobWithScore[]
+    /** Filters of that search, to show how each job stands against them. */
+    filters: SearchFilters | null
+  }>()(id.nullable()),
   'search:lastFilters': channel<SearchFilters | null>()(z.undefined()),
 
   'jobs:save': channel<boolean>()(z.object({ jobId: id, saved: z.boolean() })),
@@ -165,6 +176,12 @@ export const contract = {
     })
   ),
   /** Scores hand-added jobs against every target now (model if connected, else keywords). */
+  /** Reads the jobs in a results page or alert email the user copied; ranks them in the background. */
+  'jobs:importPasted': channel<{ found: number; added: number; truncated: boolean }>()(
+    z.object({ text: z.string().max(1_000_000), html: z.string().max(12_000_000) })
+  ),
+  /** The user applied on the site themselves (or takes that back). */
+  'jobs:markApplied': channel<boolean>()(z.object({ jobId: id, applied: z.boolean() })),
   'jobs:rankNow': channel<{ grade: string; score: number; target: string } | null>()(
     z.number().int().positive()
   ),

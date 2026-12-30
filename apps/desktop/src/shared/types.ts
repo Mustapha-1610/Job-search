@@ -78,6 +78,7 @@ export const EMPTY_PROFILE: Profile = {
 // ---- AI provider settings ----
 
 export type ProviderId =
+  | 'claude'
   | 'ollama'
   | 'lmstudio'
   | 'llamacpp'
@@ -93,6 +94,18 @@ export type ProviderId =
 
 export type ModelTier = 'small' | 'large'
 
+/** Why the configured model can't answer right now. */
+export type ModelOfflineReason =
+  'notInstalled' | 'noAnswer' | 'notStartable' | 'claudeMissing' | 'signedOut' | 'planLimit'
+
+/** Share of the Claude plan's limits used so far, in percent. */
+export interface ClaudeUsage {
+  fiveHour: number | null
+  sevenDay: number | null
+  /** When the current window resets, ISO text. */
+  resetsAt: string | null
+}
+
 export interface AiSettings {
   provider: ProviderId
   model: string
@@ -101,6 +114,9 @@ export interface AiSettings {
   tier: ModelTier
   temperature: number
 }
+
+/** How many rounds of web research Claude does per search. */
+export type ClaudeSearchDepth = 'quick' | 'normal' | 'deep'
 
 export interface AppSettings {
   uiLanguage: UiLanguage
@@ -123,6 +139,12 @@ export interface AppSettings {
   preRankModel: string
   /** 0 (send almost everything to the model) to 100 (only close matches). */
   preRankStrictness: number
+  claudeSearchDepth: ClaudeSearchDepth
+  /**
+   * Show the features that write a CV and letter and fill application forms.
+   * Off: the app only searches; the user applies on the site and marks the job.
+   */
+  applyInApp: boolean
 }
 
 export interface UpdateStatus {
@@ -146,7 +168,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   crashReports: false,
   tourDone: false,
   preRankModel: '',
-  preRankStrictness: 50
+  preRankStrictness: 50,
+  claudeSearchDepth: 'normal',
+  applyInApp: false
 }
 
 // ---- CVs ----
@@ -238,6 +262,22 @@ export interface Job {
   firstSeenAt: string
 }
 
+/** What the model read in the ad itself, as opposed to what the source's fields say. */
+export interface AdFacts {
+  workMode: WorkMode | 'unknown'
+  /** Apprenticeship = work-study contracts (alternance, Ausbildung) tied to a local school. */
+  contract: EmploymentType | 'apprenticeship' | 'unknown'
+  /** Years of experience the ad requires, or null when it asks for none or doesn't say. */
+  minYears: number | null
+  /** ISO codes of the languages needed to do the job. */
+  languages: string[]
+  /** Whether the candidate can take the job from where they live, with their work rights. */
+  openToMe: 'yes' | 'no' | 'unclear'
+  openToMeWhy: string
+  /** The ad says it is closed, filled or expired. */
+  closed: boolean
+}
+
 export interface JobScore {
   jobId: number
   targetId: number
@@ -248,6 +288,8 @@ export interface JobScore {
   adLanguage: string
   eligible: boolean
   eligibilityNote: string
+  /** Null for keyword scores and older results. */
+  facts?: AdFacts | null
 }
 
 export interface JobWithScore extends Job {
@@ -266,6 +308,10 @@ export interface SearchFilters {
   postedWithin: PostedWithin
   includeKeywords: string[]
   excludeKeywords: string[]
+  /** Languages the user can work in (ISO codes); jobs needing another one don't match. Empty = any. */
+  languages?: string[]
+  /** Most years of experience an ad may require; null or missing = any. */
+  maxExperience?: number | null
 }
 
 export const MAX_COUNTRIES = 10
@@ -280,7 +326,15 @@ export interface SourceProgress {
   dropped?: Partial<Record<DropReason, number>>
 }
 
-export type DropReason = 'date' | 'country' | 'workMode' | 'employment' | 'excluded' | 'keywords'
+export type DropReason =
+  | 'date'
+  | 'country'
+  | 'workMode'
+  | 'employment'
+  | 'excluded'
+  | 'keywords'
+  | 'language'
+  | 'experience'
 
 export interface SearchStatus {
   runId: number | null
@@ -296,8 +350,14 @@ export interface SearchStatus {
   modelOffline?: {
     provider: string
     baseUrl: string
-    reason: 'notInstalled' | 'noAnswer' | 'notStartable'
+    reason: ModelOfflineReason
+    /** When a plan limit resets; ranking continues by itself after that. */
+    resetsAt?: string | null
   }
+  /** Claude plan usage after the last request, when Claude is the model. */
+  /** Jobs beyond the number of ads the AI reads per search; they keep a keyword score. */
+  rankCapped?: number
+  claudeUsage?: ClaudeUsage | null
 }
 
 // ---- Applications ----

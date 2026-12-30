@@ -126,7 +126,11 @@ app.whenReady().then(() => {
     if (!ai) return null
     const apiKey = getSecret(`apikey:${ai.provider}`)
     const key = JSON.stringify(ai) + (apiKey ? apiKey.slice(-6) : '')
-    if (cachedLlm?.key !== key) cachedLlm = { key, client: createLlmClient(ai, apiKey) }
+    if (cachedLlm?.key !== key)
+      cachedLlm = {
+        key,
+        client: createLlmClient(ai, apiKey, { workDir: join(dataDir, 'claude') })
+      }
     return cachedLlm.client
   }
 
@@ -135,7 +139,12 @@ app.whenReady().then(() => {
       .filter(([id, s]) => id.startsWith('learned:') && s.enabled)
       .map(([, s]) => s.config as unknown as CompanyBoard)
   const connectors = (): SourceConnector[] => [
-    ...builtInConnectors(learnedBoards),
+    ...builtInConnectors(learnedBoards, {
+      llm,
+      profile: () => repo.getProfile(),
+      cvs: () => repo.listCvs(),
+      depth: () => repo.getSettings().claudeSearchDepth
+    }),
     ...[...repo.sourceStates().entries()]
       .filter(([id]) => id.startsWith('user:'))
       .map(([id, s]) => userSourceConnector(id, s.config as unknown as UserSourceConfig))

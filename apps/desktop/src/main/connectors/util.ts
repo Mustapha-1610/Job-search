@@ -1,5 +1,7 @@
 import type { DropReason, EmploymentType, WorkMode } from '@shared/types'
 import { guessCountry } from '@shared/countries'
+import { detectLanguage } from '@shared/languages'
+import { APPRENTICESHIP } from '@shared/match'
 import { detectAts, applyModeFor } from './ats'
 import type { NormalizedJob, SearchQuery } from './types'
 
@@ -91,8 +93,9 @@ export function salaryText(
   return `${range} ${currency ?? ''} / ${period}`.replace(/\s+/g, ' ').trim()
 }
 
+// "Early-stage startup" is not a stage, and work-study contracts (alternance) are not internships.
 const INTERN_TITLE =
-  /\b(intern|interns|internship|trainee|stage|stagiaire|alternance|alternant|tirocinio|tirocinante|stagista|praktikum|praktikant|werkstudent|working student|becario|prácticas|graduate program)\b/i
+  /\b(intern|interns|internship|trainee|(?<!(early|late|growth|seed|multi|first|second)[- ]|\d[- ])stage|stagiaire|tirocinio|tirocinante|stagista|praktikum|praktikant|werkstudent|working student|becario|prácticas|graduate program)\b/i
 const PART_TITLE =
   /\b(part[- ]?time|teilzeit|temps partiel|tempo parziale|mi-temps|minijob|media jornada)\b/i
 const PART_TEXT =
@@ -132,6 +135,18 @@ export function finish(
   }
 }
 
+/** Clear signs of an internship in the ad text ("stage" alone also means a phase in English). */
+const INTERN_EVIDENCE =
+  /(?<!\p{L})(internships?|interns?|stagiaires?|convention de stage|stage (de|conventionné|pfe)|stage d['’]|offre de stage|tirocini[oi]|stagist[ai]|praktik(um|ant|antin)|werkstudent(in)?|working student|pr[áa]cticas|becari[oa]s?)(?!\p{L})/iu
+/** Title words for roles above the entry level. */
+const SENIOR_TITLE =
+  /(?<!\p{L})(senior|sr\.?|lead|principal|staff|head of|director|directeur|directrice|architecte?|confirmée?|expérimentée?|vp|chief|cto)(?!\p{L})/iu
+
+/** True when the search asks for internships and nothing else. */
+export function internshipOnly(q: { employmentTypes: string[] }): boolean {
+  return q.employmentTypes.length === 1 && q.employmentTypes[0] === 'internship'
+}
+
 /** Why a job does not match the search, or null when it matches. */
 export function explainQuery(job: NormalizedJob, q: SearchQuery): DropReason | null {
   if (q.since && job.postedAt && new Date(job.postedAt) < q.since) return 'date'
@@ -143,12 +158,43 @@ export function explainQuery(job: NormalizedJob, q: SearchQuery): DropReason | n
   }
   if (q.workModes.length > 0 && job.workMode !== 'unknown' && !q.workModes.includes(job.workMode))
     return 'workMode'
+  // An empty field used to pass every filter. With a long ad that never mentions
+  // remote work, or an ad with no sign of an internship, "unknown" means no.
+  if (
+    remoteOnly(q) &&
+    job.workMode === 'unknown' &&
+    job.description.length > 600 &&
+    !REMOTE_WORDS.test(`${job.title} ${job.city} ${job.description}`)
+  )
+    return 'workMode'
   if (
     q.employmentTypes.length > 0 &&
     job.employmentType !== 'unknown' &&
     !q.employmentTypes.includes(job.employmentType)
   ) {
     return 'employment'
+  }
+  if (internshipOnly(q)) {
+    if (
+      job.employmentType === 'unknown' &&
+      !INTERN_TITLE.test(job.title) &&
+      !INTERN_EVIDENCE.test(job.description)
+    )
+      return 'employment'
+    if (APPRENTICESHIP.test(job.title) && !/\b(stage|stagiaire|intern(ship)?)\b/i.test(job.title))
+      return 'employment'
+  }
+  if (
+    q.maxExperience !== undefined &&
+    q.maxExperience !== null &&
+    q.maxExperience <= 3 &&
+    SENIOR_TITLE.test(job.title) &&
+    !INTERN_TITLE.test(job.title)
+  )
+    return 'experience'
+  if (q.languages?.length) {
+    const lang = detectLanguage(job.description)
+    if (lang && !q.languages.includes(lang)) return 'language'
   }
   const hay = ` ${job.title} ${job.description} `.toLowerCase()
   if (q.excludeKeywords.some((k) => k && hay.includes(k.toLowerCase()))) return 'excluded'

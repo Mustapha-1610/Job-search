@@ -1,6 +1,6 @@
 // Links that open a ready-made search on sites the app never reads itself
-// (LinkedIn, Indeed, Google Jobs). The user browses there and pastes back the
-// jobs they like; nothing is fetched automatically.
+// (LinkedIn, Indeed, Google Jobs...). The user browses there and pastes back the
+// results page or the jobs they like; nothing is fetched automatically.
 import type { EmploymentType, PostedWithin, WorkMode } from './types'
 
 export interface ExternalQuery {
@@ -38,7 +38,7 @@ export function linkedInUrl(q: ExternalQuery): string {
   return `https://www.linkedin.com/jobs/search/?${p.toString()}`
 }
 
-const INDEED_HOST: Record<string, string> = {
+export const INDEED_HOST: Record<string, string> = {
   IT: 'it.indeed.com',
   FR: 'fr.indeed.com',
   BE: 'be.indeed.com',
@@ -110,4 +110,62 @@ export function googleJobsUrl(q: ExternalQuery): string {
   const where = q.country === 'REMOTE' ? 'remote' : q.countryName
   const words = [q.title, ...q.employmentTypes.map((e) => e.replace('_', '-')), 'jobs', where]
   return `https://www.google.com/search?${new URLSearchParams({ q: words.join(' '), ibp: 'htl;jobs' }).toString()}`
+}
+
+const slug = (s: string): string =>
+  s
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+
+function welcomeToTheJungleUrl(q: ExternalQuery): string {
+  const p = new URLSearchParams({ query: q.title })
+  if (q.country !== 'REMOTE') p.append('refinementList[offices.country_code][]', q.country)
+  if (q.employmentTypes.includes('internship'))
+    p.append('refinementList[contract_type][]', 'internship')
+  if (q.country === 'REMOTE' || (q.workModes.length === 1 && q.workModes[0] === 'remote'))
+    p.append('refinementList[remote][]', 'fulltime')
+  return `https://www.welcometothejungle.com/fr/jobs?${p.toString()}`
+}
+
+function helloWorkUrl(q: ExternalQuery): string {
+  const p = new URLSearchParams({ k: q.title })
+  if (q.employmentTypes.includes('internship')) p.set('c', 'Stage')
+  return `https://www.hellowork.com/fr-fr/emploi/recherche.html?${p.toString()}`
+}
+
+const STEPSTONE: Record<string, { host: string; intern: string }> = {
+  DE: { host: 'www.stepstone.de', intern: 'praktikum' },
+  AT: { host: 'www.stepstone.at', intern: 'praktikum' },
+  BE: { host: 'www.stepstone.be', intern: 'stage' },
+  NL: { host: 'www.stepstone.nl', intern: 'stage' },
+  GB: { host: 'www.totaljobs.com', intern: 'internship' }
+}
+
+function stepStoneUrl(q: ExternalQuery): string {
+  const { host, intern } = STEPSTONE[q.country]!
+  const words = q.employmentTypes.includes('internship') ? `${q.title} ${intern}` : q.title
+  return `https://${host}/jobs/${slug(words)}`
+}
+
+export interface ExternalSite {
+  name: string
+  url: string
+}
+
+/** Every site with a ready-made search for the chosen country, biggest first. */
+export function externalSites(q: ExternalQuery): ExternalSite[] {
+  const french = ['FR', 'BE', 'CH', 'LU', 'REMOTE'].includes(q.country)
+  return [
+    { name: 'LinkedIn', url: linkedInUrl(q) },
+    { name: 'Indeed', url: indeedUrl(q) },
+    { name: 'Google Jobs', url: googleJobsUrl(q) },
+    ...(french ? [{ name: 'Welcome to the Jungle', url: welcomeToTheJungleUrl(q) }] : []),
+    ...(q.country === 'FR' ? [{ name: 'HelloWork', url: helloWorkUrl(q) }] : []),
+    ...(STEPSTONE[q.country]
+      ? [{ name: q.country === 'GB' ? 'Totaljobs' : 'StepStone', url: stepStoneUrl(q) }]
+      : [])
+  ]
 }

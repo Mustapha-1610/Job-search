@@ -18,7 +18,7 @@ import {
 } from '../components/ui'
 import { call, useIpc } from '../lib/api'
 import { useNav } from '../lib/nav'
-import { ApplyModeBadge } from './shared'
+import { ApplyModeBadge, useApplyInApp } from './shared'
 import { countryName } from '../lib/format'
 import { SOURCE_SECTIONS, sourceCovers, sourceSection } from '@shared/source-sections'
 
@@ -329,6 +329,7 @@ function AddPlatform({ onAdded }: { onAdded: () => void }) {
 
 export function AddJobByUrl({ startOpen = false }: { startOpen?: boolean }) {
   const { t } = useTranslation()
+  const applyInApp = useApplyInApp()
   const openApplication = useNav((s) => s.openApplication)
   const [open, setOpen] = useState(startOpen)
   const [form, setForm] = useState({ url: '', title: '', company: '', description: '' })
@@ -412,14 +413,16 @@ export function AddJobByUrl({ startOpen = false }: { startOpen?: boolean }) {
             <Button disabled={!valid} loading={busy} onClick={() => void submit(false)}>
               {t('sources.saveAndRank')}
             </Button>
-            <Button
-              variant="primary"
-              disabled={!valid}
-              loading={busy}
-              onClick={() => void submit(true)}
-            >
-              {t('sources.prepare')}
-            </Button>
+            {applyInApp && (
+              <Button
+                variant="primary"
+                disabled={!valid}
+                loading={busy}
+                onClick={() => void submit(true)}
+              >
+                {t('sources.prepare')}
+              </Button>
+            )}
           </div>
         </div>
       )}

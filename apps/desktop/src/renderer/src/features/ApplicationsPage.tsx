@@ -228,6 +228,8 @@ function ReviewScreen({ id, onBack }: { id: number; onBack: () => void }) {
   const dirty = edited !== null
   const base = cvs.data?.find((c) => c.id === app.cvId)?.content ?? null
   const diff = changedBullets(base, app.tailoredContent)
+  // Jobs the user applied to on the site have no documents here, only a status and notes.
+  const written = !!app.coverLetter || !!app.tailoredContent || app.checks.length > 0
   const failed = app.checks.filter((c) => !c.ok)
   const p = profile.data
   const refresh = (): void => {
@@ -271,7 +273,7 @@ function ReviewScreen({ id, onBack }: { id: number; onBack: () => void }) {
         description={`${app.job.company} · ${[app.job.city, countryName(app.job.country)].filter(Boolean).join(', ')}`}
         actions={
           <>
-            <ApplyModeBadge mode={app.applyMode} />
+            {written && <ApplyModeBadge mode={app.applyMode} />}
             <StatusBadge status={app.status} />
           </>
         }
@@ -356,146 +358,168 @@ function ReviewScreen({ id, onBack }: { id: number; onBack: () => void }) {
             </Card>
           )}
 
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            <Card>
-              <CardHeader
-                title={t('apply.letter')}
-                actions={
-                  <>
-                    {dirty && (
-                      <Button
-                        size="sm"
-                        loading={busy === 'save'}
-                        onClick={() => void act('save', saveLetter)}
-                      >
-                        {t('common.save')}
-                      </Button>
+          {written && (
+            <>
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                <Card>
+                  <CardHeader
+                    title={t('apply.letter')}
+                    actions={
+                      <>
+                        {dirty && (
+                          <Button
+                            size="sm"
+                            loading={busy === 'save'}
+                            onClick={() => void act('save', saveLetter)}
+                          >
+                            {t('common.save')}
+                          </Button>
+                        )}
+                        {app.coverLetterPdfPath && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => void call('app:openPath', app.coverLetterPdfPath)}
+                          >
+                            <FileText className="size-3.5" aria-hidden />
+                            {t('apply.openPdf')}
+                          </Button>
+                        )}
+                      </>
+                    }
+                  />
+                  <div className="p-4">
+                    <Textarea
+                      rows={18}
+                      value={letter}
+                      onChange={(e) => setEdited(e.target.value)}
+                    />
+                    <p className="mt-1 text-xs text-slate-500">
+                      {t('apply.words', { count: letter.split(/\s+/).filter(Boolean).length })}
+                    </p>
+                  </div>
+                </Card>
+                <div className="grid grid-cols-1 content-start gap-5">
+                  <Card>
+                    <CardHeader
+                      title={t('apply.cvChanges')}
+                      actions={
+                        app.pdfPath && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => void call('app:openPath', app.pdfPath)}
+                          >
+                            <FileText className="size-3.5" aria-hidden />
+                            {t('apply.openPdf')}
+                          </Button>
+                        )
+                      }
+                    />
+                    <div className="grid grid-cols-1 gap-3 p-4 text-sm">
+                      {diff.length === 0 && (
+                        <p className="text-slate-500">{t('apply.noCvChanges')}</p>
+                      )}
+                      {diff.map((d, i) => (
+                        <div key={i} className="grid grid-cols-1 gap-1">
+                          {d.before && (
+                            <p className="rounded bg-red-50 px-2 py-1 text-red-900 line-through decoration-red-400 dark:bg-red-950/40 dark:text-red-200">
+                              {d.before}
+                            </p>
+                          )}
+                          {d.after && (
+                            <p className="rounded bg-emerald-50 px-2 py-1 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+                              {d.after}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </Card>
+                  <Card>
+                    <CardHeader title={t('apply.checks')} />
+                    <ul className="grid grid-cols-1 gap-2 p-4 text-sm">
+                      {app.checks.map((c) => (
+                        <li key={c.id} className="flex items-start gap-2">
+                          {c.ok ? (
+                            <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-500" />
+                          ) : (
+                            <CircleAlert className="mt-0.5 size-4 shrink-0 text-red-500" />
+                          )}
+                          <span>
+                            {t(`check.${c.id}`)}
+                            {!c.ok && c.message && (
+                              <span className="text-slate-500"> ({c.message})</span>
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    {app.lintHints.length > 0 && (
+                      <div className="border-t border-slate-100 p-4 dark:border-slate-800">
+                        <p className="mb-2 text-xs font-medium text-slate-500">
+                          {t('apply.hints')}
+                        </p>
+                        <ul className="grid grid-cols-1 gap-1 text-xs text-slate-600 dark:text-slate-400">
+                          {app.lintHints.slice(0, 12).map((h, i) => (
+                            <li key={i}>• {h}</li>
+                          ))}
+                        </ul>
+                      </div>
                     )}
-                    {app.coverLetterPdfPath && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => void call('app:openPath', app.coverLetterPdfPath)}
-                      >
-                        <FileText className="size-3.5" aria-hidden />
-                        {t('apply.openPdf')}
-                      </Button>
-                    )}
-                  </>
-                }
-              />
-              <div className="p-4">
-                <Textarea rows={18} value={letter} onChange={(e) => setEdited(e.target.value)} />
-                <p className="mt-1 text-xs text-slate-500">
-                  {t('apply.words', { count: letter.split(/\s+/).filter(Boolean).length })}
-                </p>
+                  </Card>
+                </div>
               </div>
-            </Card>
-            <div className="grid grid-cols-1 content-start gap-5">
+
               <Card>
                 <CardHeader
-                  title={t('apply.cvChanges')}
+                  title={t('apply.pack')}
+                  description={t('apply.packHint')}
                   actions={
-                    app.pdfPath && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => void call('app:openPath', app.pdfPath)}
-                      >
-                        <FileText className="size-3.5" aria-hidden />
-                        {t('apply.openPdf')}
-                      </Button>
-                    )
+                    <Button
+                      size="sm"
+                      onClick={() => void call('app:openExternal', app.job.applyUrl || app.job.url)}
+                    >
+                      <ExternalLink className="size-3.5" aria-hidden />
+                      {t('apply.openJob')}
+                    </Button>
                   }
                 />
-                <div className="grid grid-cols-1 gap-3 p-4 text-sm">
-                  {diff.length === 0 && <p className="text-slate-500">{t('apply.noCvChanges')}</p>}
-                  {diff.map((d, i) => (
-                    <div key={i} className="grid grid-cols-1 gap-1">
-                      {d.before && (
-                        <p className="rounded bg-red-50 px-2 py-1 text-red-900 line-through decoration-red-400 dark:bg-red-950/40 dark:text-red-200">
-                          {d.before}
-                        </p>
-                      )}
-                      {d.after && (
-                        <p className="rounded bg-emerald-50 px-2 py-1 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
-                          {d.after}
-                        </p>
-                      )}
-                    </div>
+                <div className="px-5 py-2">
+                  {p && (
+                    <>
+                      <CopyRow label={t('profile.firstName')} value={p.firstName} />
+                      <CopyRow label={t('profile.lastName')} value={p.lastName} />
+                      <CopyRow label={t('profile.email')} value={p.email} />
+                      <CopyRow label={t('profile.phone')} value={p.phone} />
+                      <CopyRow
+                        label={t('profile.city')}
+                        value={[p.city, p.country].filter(Boolean).join(', ')}
+                      />
+                      {p.links.map((l) => (
+                        <CopyRow key={l.url} label={l.label} value={l.url} />
+                      ))}
+                      <CopyRow label={t('profile.startDate')} value={p.startDate} />
+                    </>
+                  )}
+                  <CopyRow label={t('apply.letter')} value={letter} />
+                  {app.formAnswers.map((f) => (
+                    <CopyRow key={f.question} label={f.question} value={f.answer} />
                   ))}
                 </div>
               </Card>
-              <Card>
-                <CardHeader title={t('apply.checks')} />
-                <ul className="grid grid-cols-1 gap-2 p-4 text-sm">
-                  {app.checks.map((c) => (
-                    <li key={c.id} className="flex items-start gap-2">
-                      {c.ok ? (
-                        <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-500" />
-                      ) : (
-                        <CircleAlert className="mt-0.5 size-4 shrink-0 text-red-500" />
-                      )}
-                      <span>
-                        {t(`check.${c.id}`)}
-                        {!c.ok && c.message && (
-                          <span className="text-slate-500"> ({c.message})</span>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                {app.lintHints.length > 0 && (
-                  <div className="border-t border-slate-100 p-4 dark:border-slate-800">
-                    <p className="mb-2 text-xs font-medium text-slate-500">{t('apply.hints')}</p>
-                    <ul className="grid grid-cols-1 gap-1 text-xs text-slate-600 dark:text-slate-400">
-                      {app.lintHints.slice(0, 12).map((h, i) => (
-                        <li key={i}>• {h}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </Card>
+            </>
+          )}
+          {!written && (
+            <div>
+              <Button
+                onClick={() => void call('app:openExternal', app.job.applyUrl || app.job.url)}
+              >
+                <ExternalLink className="size-4" aria-hidden />
+                {t('apply.openJob')}
+              </Button>
             </div>
-          </div>
-
-          <Card>
-            <CardHeader
-              title={t('apply.pack')}
-              description={t('apply.packHint')}
-              actions={
-                <Button
-                  size="sm"
-                  onClick={() => void call('app:openExternal', app.job.applyUrl || app.job.url)}
-                >
-                  <ExternalLink className="size-3.5" aria-hidden />
-                  {t('apply.openJob')}
-                </Button>
-              }
-            />
-            <div className="px-5 py-2">
-              {p && (
-                <>
-                  <CopyRow label={t('profile.firstName')} value={p.firstName} />
-                  <CopyRow label={t('profile.lastName')} value={p.lastName} />
-                  <CopyRow label={t('profile.email')} value={p.email} />
-                  <CopyRow label={t('profile.phone')} value={p.phone} />
-                  <CopyRow
-                    label={t('profile.city')}
-                    value={[p.city, p.country].filter(Boolean).join(', ')}
-                  />
-                  {p.links.map((l) => (
-                    <CopyRow key={l.url} label={l.label} value={l.url} />
-                  ))}
-                  <CopyRow label={t('profile.startDate')} value={p.startDate} />
-                </>
-              )}
-              <CopyRow label={t('apply.letter')} value={letter} />
-              {app.formAnswers.map((f) => (
-                <CopyRow key={f.question} label={f.question} value={f.answer} />
-              ))}
-            </div>
-          </Card>
+          )}
 
           <TrackingCard app={app} onChange={refresh} />
         </div>

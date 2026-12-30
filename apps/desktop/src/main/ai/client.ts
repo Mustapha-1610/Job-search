@@ -7,7 +7,9 @@ import { createMoonshotAI } from '@ai-sdk/moonshotai'
 import { createOpenAI } from '@ai-sdk/openai'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { createXai } from '@ai-sdk/xai'
-import type { AiSettings } from '@shared/types'
+import type { AiSettings, ClaudeUsage } from '@shared/types'
+import { createClaudeClient, type ClaudeDeps } from './claude-code'
+import { Gate } from './gate'
 import { getPreset } from './presets'
 import { ensureLocalServer, isConnectionError } from './local-server'
 
@@ -17,13 +19,47 @@ export interface CompleteOptions {
   temperature?: number
   maxOutputTokens?: number
   signal?: AbortSignal
+  /** JSON Schema the answer must match; engines without support rely on the prompt. */
+  jsonSchema?: Record<string, unknown>
+  /** How hard the model should think, where the engine supports it. */
+  effort?: 'low' | 'medium' | 'high'
+}
+
+export interface SeenPage {
+  url: string
+  title: string
+}
+
+export interface ResearchOptions extends Pick<
+  CompleteOptions,
+  'system' | 'prompt' | 'signal' | 'jsonSchema' | 'effort'
+> {
+  /** Sites the model may find through search but must never open. */
+  neverOpen: string[]
+  /** Called with each search query or page address. */
+  onProgress?: (what: string) => void
+}
+
+export interface ResearchResult {
+  text: string
+  structured: unknown
+  /** Every page its searches returned, by canonical address; used to reject invented links. */
+  pages: Map<string, SeenPage>
 }
 
 /** The only interface features use. Tests pass a fake implementation. */
 export interface LlmClient {
   readonly label: string
   readonly tier: AiSettings['tier']
+  /** Job ads the model can judge in one request (default 1). */
+  readonly batchSize?: number
+  /** Requests it can serve at the same time (default 1). */
+  readonly concurrency?: number
   complete(opts: CompleteOptions): Promise<string>
+  /** Web research with search tools; only the Claude engine has it. */
+  research?(opts: ResearchOptions): Promise<ResearchResult>
+  /** Plan usage after the last request, when the engine reports it. */
+  usage?(): ClaudeUsage | null
 }
 
 /**
@@ -67,27 +103,18 @@ export function getModel(settings: AiSettings, apiKey: string | null): LanguageM
     case 'openai-compatible':
       if (!baseURL) throw new Error('This provider needs a base URL')
       return createOpenAICompatible({ name: preset.id, baseURL, apiKey: key })(settings.model)
+    case 'claude-code':
+      throw new Error('Claude runs through its own program, not through an API')
   }
 }
 
-/** Simple concurrency gate: local models run one request at a time. */
-class Gate {
-  private active = 0
-  private queue: (() => void)[] = []
-  constructor(private readonly limit: number) {}
-  async run<T>(fn: () => Promise<T>): Promise<T> {
-    if (this.active >= this.limit) await new Promise<void>((r) => this.queue.push(r))
-    this.active++
-    try {
-      return await fn()
-    } finally {
-      this.active--
-      this.queue.shift()?.()
-    }
-  }
-}
-
-export function createLlmClient(settings: AiSettings, apiKey: string | null): LlmClient {
+export function createLlmClient(
+  settings: AiSettings,
+  apiKey: string | null,
+  claude: ClaudeDeps = {}
+): LlmClient {
+  if (getPreset(settings.provider).sdk === 'claude-code')
+    return createClaudeClient(settings, claude)
   const model = getModel(settings, apiKey)
   const preset = getPreset(settings.provider)
   const gate = new Gate(preset.kind === 'local' ? 1 : 4)

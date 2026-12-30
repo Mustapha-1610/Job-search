@@ -9,11 +9,13 @@ export type SdkKind =
   | 'mistral'
   | 'xai'
   | 'openai-compatible'
+  | 'claude-code'
 
 export interface ProviderPreset {
   id: ProviderId
   name: string
-  kind: 'local' | 'hosted'
+  /** subscription = the user's own Claude Code sign-in; no key and no server address. */
+  kind: 'subscription' | 'local' | 'hosted'
   sdk: SdkKind
   defaultBaseUrl: string
   needsKey: boolean
@@ -26,6 +28,15 @@ export interface ProviderPreset {
  * Model names are suggestions only; the user can type any model id.
  */
 export const PROVIDER_PRESETS: ProviderPreset[] = [
+  {
+    id: 'claude',
+    name: 'Claude (your subscription)',
+    kind: 'subscription',
+    sdk: 'claude-code',
+    defaultBaseUrl: '',
+    needsKey: false,
+    suggestedModels: ['opus', 'sonnet', 'haiku']
+  },
   {
     id: 'ollama',
     name: 'Ollama',
@@ -65,7 +76,7 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   },
   {
     id: 'anthropic',
-    name: 'Anthropic (Claude)',
+    name: 'Anthropic API (Claude)',
     kind: 'hosted',
     sdk: 'anthropic',
     defaultBaseUrl: 'https://api.anthropic.com/v1',

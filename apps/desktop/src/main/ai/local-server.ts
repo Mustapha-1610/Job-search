@@ -4,22 +4,10 @@ import { win32 } from 'node:path'
 import type { AiSettings } from '@shared/types'
 import { resolveBaseUrl } from './client'
 import { probeModels } from './discovery'
+import { ModelOfflineError } from './offline'
 import { getPreset } from './presets'
 
-/** Why a local model server could not be reached. */
-export type OfflineReason = 'notInstalled' | 'noAnswer' | 'notStartable'
-
-/** Raised when the configured local model server is not running and could not be started. */
-export class ModelOfflineError extends Error {
-  constructor(
-    readonly provider: string,
-    readonly baseUrl: string,
-    readonly reason: OfflineReason
-  ) {
-    super(`${provider} is not running at ${baseUrl}`)
-    this.name = 'ModelOfflineError'
-  }
-}
+export { ModelOfflineError } from './offline'
 
 /** True for "server not listening" style failures (not for model or prompt errors). */
 export function isConnectionError(err: unknown): boolean {

@@ -45,47 +45,59 @@ export function SettingsPage() {
       <PageHeader title={t('settings.title')} />
       <div className="grid grid-cols-1 gap-5">
         <ModelSettings />
-        <PreRankCard settings={s} />
+        {s.ai && s.ai.provider !== 'claude' && <PreRankCard settings={s} />}
         <Card>
           <CardHeader title={t('settings.applying')} />
           <div className="grid grid-cols-1 gap-5 p-5">
             <Switch
-              checked={s.reviewBeforeSend}
-              onChange={(v) => void save({ reviewBeforeSend: v })}
-              label={t('settings.review')}
-              description={t('settings.reviewHint')}
+              checked={s.applyInApp}
+              onChange={(v) => void save({ applyInApp: v })}
+              label={t('settings.applyInApp')}
+              description={t('settings.applyInAppHint')}
             />
-            {!s.reviewBeforeSend && <Alert tone="amber">{t('settings.reviewOffWarning')}</Alert>}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field label={t('settings.tone')}>
-                <Select
-                  value={s.letterTone}
-                  onChange={(e) =>
-                    void save({ letterTone: e.target.value as AppSettings['letterTone'] })
-                  }
-                >
-                  {(['formal', 'neutral', 'warm'] as const).map((v) => (
-                    <option key={v} value={v}>
-                      {t(`settings.toneOpt.${v}`)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label={t('settings.length')}>
-                <Select
-                  value={s.letterLength}
-                  onChange={(e) =>
-                    void save({ letterLength: e.target.value as AppSettings['letterLength'] })
-                  }
-                >
-                  {(['short', 'standard'] as const).map((v) => (
-                    <option key={v} value={v}>
-                      {t(`settings.lengthOpt.${v}`)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
+            {s.applyInApp && (
+              <>
+                <Switch
+                  checked={s.reviewBeforeSend}
+                  onChange={(v) => void save({ reviewBeforeSend: v })}
+                  label={t('settings.review')}
+                  description={t('settings.reviewHint')}
+                />
+                {!s.reviewBeforeSend && (
+                  <Alert tone="amber">{t('settings.reviewOffWarning')}</Alert>
+                )}
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <Field label={t('settings.tone')}>
+                    <Select
+                      value={s.letterTone}
+                      onChange={(e) =>
+                        void save({ letterTone: e.target.value as AppSettings['letterTone'] })
+                      }
+                    >
+                      {(['formal', 'neutral', 'warm'] as const).map((v) => (
+                        <option key={v} value={v}>
+                          {t(`settings.toneOpt.${v}`)}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label={t('settings.length')}>
+                    <Select
+                      value={s.letterLength}
+                      onChange={(e) =>
+                        void save({ letterLength: e.target.value as AppSettings['letterLength'] })
+                      }
+                    >
+                      {(['short', 'standard'] as const).map((v) => (
+                        <option key={v} value={v}>
+                          {t(`settings.lengthOpt.${v}`)}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+              </>
+            )}
           </div>
         </Card>
         <Card>
@@ -150,6 +162,52 @@ export function SettingsPage() {
           </div>
         </Card>
       </div>
+    </div>
+  )
+}
+
+const CLAUDE_CODE_SETUP = 'https://code.claude.com/docs/en/setup'
+
+/** Whether Claude Code is ready on this computer, and how much web research a search does. */
+function ClaudePanel() {
+  const { t } = useTranslation()
+  const settings = useIpc('settings:get')
+  const status = useIpc('ai:claudeStatus')
+  const save = useSaveSettings()
+  const st = status.data
+  const state = !st ? 'checking' : !st.installed ? 'missing' : !st.signedIn ? 'signedOut' : 'ready'
+  return (
+    <div className="grid grid-cols-1 gap-4" data-testid="claude-panel">
+      <Alert tone={state === 'ready' ? 'green' : state === 'checking' ? 'blue' : 'amber'}>
+        <p>{t(`claude.${state}`)}</p>
+        {(state === 'missing' || state === 'signedOut') && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => void call('app:openExternal', CLAUDE_CODE_SETUP)}>
+              <ExternalLink className="size-3.5" aria-hidden />
+              {t('claude.openGuide')}
+            </Button>
+            <Button size="sm" loading={status.isFetching} onClick={() => void status.refetch()}>
+              {t('claude.checkAgain')}
+            </Button>
+          </div>
+        )}
+      </Alert>
+      {settings.data && (
+        <Field label={t('claude.depth')} hint={t('claude.depthHint')}>
+          <Select
+            value={settings.data.claudeSearchDepth}
+            onChange={(e) =>
+              void save({ claudeSearchDepth: e.target.value as AppSettings['claudeSearchDepth'] })
+            }
+          >
+            {(['quick', 'normal', 'deep'] as const).map((d) => (
+              <option key={d} value={d}>
+                {t(`claude.depthOpt.${d}`)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
     </div>
   )
 }
@@ -351,7 +409,7 @@ export function ModelSettings({ onDone }: { onDone?: () => void }) {
           provider: first.id as ProviderId,
           model: first.suggestedModels[0] ?? '',
           baseUrl: first.defaultBaseUrl,
-          tier: 'small',
+          tier: first.kind === 'local' ? 'small' : 'large',
           temperature: 0.3
         }
       : null)
@@ -398,7 +456,7 @@ export function ModelSettings({ onDone }: { onDone?: () => void }) {
     <Card>
       <CardHeader title={t('model.title')} description={t('model.hint')} />
       <div className="grid grid-cols-1 gap-4 p-5">
-        {hardware.data && (
+        {preset.kind === 'local' && hardware.data && (
           <Alert tone="blue">
             <span className="inline-flex items-start gap-2">
               <Cpu className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -410,6 +468,15 @@ export function ModelSettings({ onDone }: { onDone?: () => void }) {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <Field label={t('model.provider')}>
             <Select value={ai.provider} onChange={(e) => choose(e.target.value)}>
+              <optgroup label={t('model.subscription')}>
+                {presets.data
+                  .filter((p) => p.kind === 'subscription')
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+              </optgroup>
               <optgroup label={t('model.local')}>
                 {presets.data
                   .filter((p) => p.kind === 'local')
@@ -495,16 +562,19 @@ export function ModelSettings({ onDone }: { onDone?: () => void }) {
               </div>
             </Field>
           )}
-          <Field label={t('model.tier')} hint={t('model.tierHint')}>
-            <Select
-              value={ai.tier}
-              onChange={(e) => setAi({ ...ai, tier: e.target.value as AiSettings['tier'] })}
-            >
-              <option value="small">{t('model.tierSmall')}</option>
-              <option value="large">{t('model.tierLarge')}</option>
-            </Select>
-          </Field>
+          {preset.kind !== 'subscription' && (
+            <Field label={t('model.tier')} hint={t('model.tierHint')}>
+              <Select
+                value={ai.tier}
+                onChange={(e) => setAi({ ...ai, tier: e.target.value as AiSettings['tier'] })}
+              >
+                <option value="small">{t('model.tierSmall')}</option>
+                <option value="large">{t('model.tierLarge')}</option>
+              </Select>
+            </Field>
+          )}
         </div>
+        {preset.kind === 'subscription' && <ClaudePanel />}
         {models.length > 0 && (
           <p className="text-xs text-slate-500">{t('model.found', { count: models.length })}</p>
         )}
@@ -518,15 +588,17 @@ export function ModelSettings({ onDone }: { onDone?: () => void }) {
             <Plug className="size-4" aria-hidden />
             {t('model.saveTest')}
           </Button>
-          <Button
-            loading={busy === 'discover'}
-            onClick={() =>
-              void run('discover', async () => setDiscovered(await call('ai:discover')))
-            }
-          >
-            <Radar className="size-4" aria-hidden />
-            {t('model.discover')}
-          </Button>
+          {preset.kind === 'local' && (
+            <Button
+              loading={busy === 'discover'}
+              onClick={() =>
+                void run('discover', async () => setDiscovered(await call('ai:discover')))
+              }
+            >
+              <Radar className="size-4" aria-hidden />
+              {t('model.discover')}
+            </Button>
+          )}
         </div>
         {discovered && (
           <div className="grid grid-cols-1 gap-2 text-sm">
@@ -576,7 +648,12 @@ export function ModelSettings({ onDone }: { onDone?: () => void }) {
                 ? t('model.unreachable', { url: test.detail })
                 : test.code === 'modelMissing'
                   ? t('model.modelMissing', { model: ai.model, list: test.detail })
-                  : t('model.testFail', { error: test.error ?? test.reply })}
+                  : test.code
+                    ? t(`search.modelOffline.${test.code}`, {
+                        provider: preset.name,
+                        time: test.detail ? new Date(test.detail).toLocaleString() : ''
+                      })
+                    : t('model.testFail', { error: test.error ?? test.reply })}
             </Alert>
           ))}
         {error && <Alert tone="red">{error}</Alert>}
